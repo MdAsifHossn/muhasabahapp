@@ -1,0 +1,427 @@
+package com.muhasabah.app.ui.dashboard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.muhasabah.app.data.ApiException
+import com.muhasabah.app.data.site.AmalnamaDay
+import com.muhasabah.app.data.site.DailyFormItem
+import com.muhasabah.app.data.site.amalScore
+import com.muhasabah.app.data.site.initialValue
+import com.muhasabah.app.data.site.parseAmalnama
+import com.muhasabah.app.data.site.saveAmalnama
+import com.muhasabah.app.data.site.setPeriodDay
+import com.muhasabah.app.ui.common.AppTopBar
+import com.muhasabah.app.ui.common.LoadContent
+import com.muhasabah.app.ui.common.SectionCard
+import com.muhasabah.app.ui.common.app
+import com.muhasabah.app.ui.common.bn
+import com.muhasabah.app.ui.common.nav
+import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.common.rememberToast
+import kotlinx.coroutines.launch
+
+/** Daily amalnama form — the website's /dashboard/amalnama (today / yesterday). */
+@Composable
+fun AmalnamaScreen(initialDay: String) {
+    val site = app().site
+    val nav = nav()
+    var day by rememberSaveable { mutableStateOf(if (initialDay == "yesterday") "yesterday" else "today") }
+    val loader = rememberLoader(day) {
+        parseAmalnama(site.page(if (day == "yesterday") "/dashboard/amalnama?day=yesterday" else "/dashboard/amalnama"), day)
+    }
+    Scaffold(
+        topBar = {
+            AppTopBar(
+                title = if (day == "today") "আজকের আমলনামা" else "গতকালের আমলনামা",
+                subtitle = loader.value?.meta?.let { listOf(it.weekdayLabel, it.banglaDate).filter(String::isNotBlank).joinToString(" · ") },
+                onBack = nav::back,
+                actions = { IconButton(onClick = { nav.openSite("/dashboard/amalnama/grid") }) { Icon(Icons.Rounded.GridView, contentDescription = "আমলের খাতা") } },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            SecondaryTabRow(selectedTabIndex = if (day == "today") 0 else 1) {
+                Tab(selected = day == "today", onClick = { day = "today" }, text = { Text("আজ") })
+                Tab(selected = day == "yesterday", onClick = { day = "yesterday" }, text = { Text("গতকাল") })
+            }
+            LoadContent(loader) { data ->
+                // Re-create the form state whenever fresh data arrives (like the site's keyed form).
+                androidx.compose.runtime.key(data) { AmalnamaForm(data, onSaved = loader.refresh) }
+            }
+        }
+    }
+}
+
+private data class Waqt(val label: String, val match: Regex)
+
+private val WAQTS = listOf(
+    Waqt("ফজর", Regex("^(ফজর|ইশরাক)")),
+    Waqt("যুহর", Regex("^যুহর")),
+    Waqt("আসর", Regex("^আসর")),
+    Waqt("মাগরিব", Regex("^মাগরিব")),
+    Waqt("ইশা ও তাহাজ্জুদ", Regex("^(ইশা|তাহাজ্জুদ)")),
+)
+
+/** Category colours, close to the website's category hues. */
+fun categoryColor(category: String): Color = when (category) {
+    "SALAH" -> Color(0xFF0F766E)
+    "JUMUAH" -> Color(0xFFB7791F)
+    "QURAN" -> Color(0xFF2563EB)
+    "DHIKR" -> Color(0xFF7C3AED)
+    "SUNNAH" -> Color(0xFF15803D)
+    "CHARACTER" -> Color(0xFFDB2777)
+    "SERVICE" -> Color(0xFFEA580C)
+    "SELF_DISCIPLINE" -> Color(0xFF0E7490)
+    "READING" -> Color(0xFF9333EA)
+    else -> Color(0xFF64748B)
+}
+
+private class Group(val key: String, val label: String, val sections: List<Pair<String?, List<DailyFormItem>>>)
+
+@Composable
+private fun AmalnamaForm(data: AmalnamaDay, onSaved: () -> Unit) {
+    val site = app().site
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    if (data.emptyMessage != null) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(data.emptyMessage, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+
+    val values = remember { mutableStateMapOf<String, Any>().apply { data.items.forEach { put(it.id, it.initialValue()) } } }
+    var note by remember { mutableStateOf(data.personalNote) }
+    var dirty by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var periodBusy by remember { mutableStateOf(false) }
+    val readOnly = data.locked
+
+    fun set(id: String, v: Any) { values[id] = v; dirty = true }
+
+    val score = data.items.sumOf { amalScore(it, values[it.id]) }
+    val max = data.items.sumOf { it.points }
+    val doneCount = data.items.count { amalScore(it, values[it.id]) >= it.points }
+    val percent = if (max > 0) Math.round(score / max * 100).toInt() else 0
+
+    val groups = remember(data.items) {
+        val out = LinkedHashMap<String, Pair<String, LinkedHashMap<String?, MutableList<DailyFormItem>>>>()
+        data.items.forEach { item ->
+            val g = out.getOrPut(item.category) { item.categoryLabel to LinkedHashMap() }
+            val waqt = if (item.category == "SALAH") WAQTS.firstOrNull { it.match.containsMatchIn(item.titleBn) }?.label else null
+            g.second.getOrPut(waqt) { mutableListOf() }.add(item)
+        }
+        out.map { (key, v) -> Group(key, v.first, v.second.map { it.key to it.value.toList() }) }
+    }
+
+    fun save(intent: String) {
+        pending = intent
+        scope.launch {
+            try {
+                site.saveAmalnama(data.day, intent, note, data.items, values.toMap())
+                val submitted = intent == "submit" || data.status == "SUBMITTED"
+                toast(
+                    when {
+                        submitted && percent >= 100 -> "মাশাআল্লাহ! আজ সব আমল সম্পন্ন — আমলনামা জমা হয়েছে।"
+                        submitted -> "আমলনামা জমা হয়েছে। জাযাকাল্লাহু খাইরান!"
+                        else -> "খসড়া সংরক্ষিত হয়েছে।"
+                    },
+                )
+                dirty = false
+                onSaved()
+            } catch (e: ApiException) {
+                toast(e.message ?: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।")
+            } catch (e: Exception) {
+                toast("সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।")
+            } finally {
+                pending = null
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            data.notices.forEach { msg ->
+                item { Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(16.dp)) { Text(msg, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium) } }
+            }
+            item { SummaryCard(data, percent, score, max, doneCount, dirty) }
+            if (data.periodDay != null) item {
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("শরয়ী ওজরের দিন", fontWeight = FontWeight.SemiBold)
+                            Text("চালু করলে নামাজ ও রোজার আমল এই দিনের হিসাবে ধরা হবে না।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = data.periodDay,
+                            enabled = !periodBusy && !readOnly,
+                            onCheckedChange = {
+                                periodBusy = true
+                                scope.launch {
+                                    try {
+                                        site.setPeriodDay(data.day)
+                                        onSaved()
+                                    } catch (e: ApiException) {
+                                        toast(e.message ?: "পরিবর্তন করা যায়নি।")
+                                    } finally { periodBusy = false }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(groups, key = { it.key }) { g ->
+                        val all = g.sections.flatMap { it.second }
+                        val done = all.count { amalScore(it, values[it.id]) >= it.points }
+                        val index = groups.indexOf(g)
+                        AssistChip(
+                            onClick = { scope.launch { listState.animateScrollToItem(firstGroupIndex(data, groups, index)) } },
+                            label = { Text("${g.label} ${bn(done)}/${bn(all.size)}") },
+                        )
+                    }
+                }
+            }
+            groups.forEach { g ->
+                item(key = "cat-" + g.key) { CategoryCard(g, values, readOnly) { id, v -> set(id, v) } }
+            }
+            item {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it; dirty = true },
+                    enabled = !readOnly,
+                    label = { Text("ব্যক্তিগত নোট (ঐচ্ছিক)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                )
+            }
+        }
+        if (!readOnly) {
+            Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { save("draft") }, enabled = pending == null, modifier = Modifier.weight(1f).height(50.dp)) {
+                        if (pending == "draft") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("খসড়া রাখুন")
+                    }
+                    Button(onClick = { save("submit") }, enabled = pending == null, modifier = Modifier.weight(1.4f).height(50.dp)) {
+                        if (pending == "submit") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        else Text(if (data.status == "SUBMITTED") "সংশোধন জমা দিন" else "আমলনামা জমা দিন")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** LazyColumn index of a category card: notices + summary + optional period + chips row come first. */
+private fun firstGroupIndex(data: AmalnamaDay, groups: List<Group>, index: Int): Int =
+    data.notices.size + 1 + (if (data.periodDay != null) 1 else 0) + 1 + index.coerceIn(0, groups.size - 1)
+
+@Composable
+private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Double, doneCount: Int, dirty: Boolean) {
+    val gradient = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(gradient).padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
+            CircularProgressIndicator(
+                progress = { percent / 100f },
+                modifier = Modifier.size(104.dp),
+                color = Color(0xFFEBE6DA),
+                trackColor = Color.White.copy(alpha = 0.15f),
+                strokeWidth = 10.dp,
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${bn(percent)}%", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("সম্পন্ন", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val tags = buildList {
+                if (data.meta.isFriday) add("জুমার দিন")
+                if (data.status == "SUBMITTED") add("জমা হয়েছে")
+                if (data.status == "LOCKED") add("লক করা")
+                if (data.meta.isExcused) add("ওজরের দিন")
+            }
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = Color(0xFFF4E7C3), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("পয়েন্ট ${bn(trim(score))}/${bn(trim(max))}", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            val statusLine = when {
+                dirty -> "পরিবর্তন সংরক্ষণ হয়নি"
+                data.status == "SUBMITTED" -> "জমা দেওয়া হয়েছে"
+                data.status == "DRAFT" -> "খসড়া সংরক্ষিত"
+                data.status == "LOCKED" -> "লক করা — শুধু দেখা যাবে"
+                else -> "এখনো সংরক্ষণ হয়নি"
+            }
+            Text(statusLine, color = if (dirty) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+private fun trim(d: Double): String = if (d % 1.0 == 0.0) d.toLong().toString() else "%.2f".format(d).trimEnd('0').trimEnd('.')
+
+@Composable
+private fun CategoryCard(group: Group, values: Map<String, Any>, readOnly: Boolean, onChange: (String, Any) -> Unit) {
+    val color = categoryColor(group.key)
+    val all = group.sections.flatMap { it.second }
+    val done = all.count { amalScore(it, values[it.id]) >= it.points }
+    SectionCard {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(color))
+                Spacer(Modifier.width(8.dp))
+                Text(group.label, style = MaterialTheme.typography.titleMedium, color = color, modifier = Modifier.weight(1f))
+                Text("${bn(done)}/${bn(all.size)}", style = MaterialTheme.typography.labelLarge, color = color)
+            }
+            group.sections.forEach { (waqt, items) ->
+                if (waqt != null) {
+                    Text(waqt, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
+                items.forEach { item ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    ItemRow(item, values[item.id], readOnly, color) { onChange(item.id, it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: Color, onChange: (Any) -> Unit) {
+    when (item.inputType) {
+        "BOOLEAN" -> {
+            val checked = value == true
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !readOnly) { onChange(!checked) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (checked) color else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                ItemTitle(item, Modifier.weight(1f))
+            }
+        }
+        "TEXT" -> Column(Modifier.padding(vertical = 6.dp)) {
+            ItemTitle(item, Modifier)
+            OutlinedTextField(value = value as? String ?: "", onValueChange = onChange, enabled = !readOnly, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
+        else -> {
+            val n = (value as? Number)?.toDouble() ?: 0.0
+            Column(Modifier.padding(vertical = 6.dp)) {
+                ItemTitle(item, Modifier)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    IconButton(onClick = { onChange((n - 1).coerceAtLeast(0.0)) }, enabled = !readOnly && n > 0) { Icon(Icons.Rounded.Remove, contentDescription = "কমান") }
+                    var text by remember(n) { mutableStateOf(if (n == 0.0) "" else trim(n)) }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { s ->
+                            val clean = s.filter { it.isDigit() || it == '.' }.take(6)
+                            text = clean
+                            onChange(clean.toDoubleOrNull() ?: 0.0)
+                        },
+                        enabled = !readOnly,
+                        singleLine = true,
+                        placeholder = { Text("০") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(96.dp),
+                    )
+                    IconButton(onClick = { onChange(n + 1) }, enabled = !readOnly) { Icon(Icons.Rounded.Add, contentDescription = "বাড়ান") }
+                    Spacer(Modifier.width(6.dp))
+                    val target = item.targetValue
+                    Text(
+                        listOfNotNull(item.unit, target?.let { "লক্ষ্য ${bn(trim(it))}" }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val target = item.targetValue
+                if (target != null && target > 0) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { (n / target).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(4.dp)),
+                        color = color,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemTitle(item: DailyFormItem, modifier: Modifier) {
+    Column(modifier) {
+        Text(item.titleBn, style = MaterialTheme.typography.bodyLarge)
+        val extra = listOfNotNull(
+            item.dayLabel,
+            item.description?.takeIf { it.isNotBlank() },
+            if (item.points != 1.0) "${bn(trim(item.points))} পয়েন্ট" else null,
+        )
+        if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+

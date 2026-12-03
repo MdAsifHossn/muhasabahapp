@@ -1,0 +1,13 @@
+{
+  "name": "muhasabah-app-tools",
+  "private": true,
+  "type": "module",
+  "description": "Helper scripts for the native Android app (icons, data export). The app itself is built with Gradle.",
+  "scripts": {
+    "assets": "node resources/make-assets.mjs",
+    "export-data": "cd ../muhasabah && node_modules/.bin/tsx --tsconfig tsconfig.json ../muhasabahapp/tools/export-data.ts"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

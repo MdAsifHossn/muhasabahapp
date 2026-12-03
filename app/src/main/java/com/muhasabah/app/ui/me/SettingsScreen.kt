@@ -1,0 +1,228 @@
+package com.muhasabah.app.ui.me
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SettingsBrightness
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.muhasabah.app.data.site.ME_RECOMMENDED_THEMES
+import com.muhasabah.app.data.site.ME_THEMES
+import com.muhasabah.app.data.site.ME_THEME_GROUPS
+import com.muhasabah.app.data.site.MeSettings
+import com.muhasabah.app.data.site.MeTheme
+import com.muhasabah.app.data.site.main
+import com.muhasabah.app.data.site.parseMeSiteTheme
+import com.muhasabah.app.data.site.textLeaves
+import com.muhasabah.app.ui.common.AppTopBar
+import com.muhasabah.app.ui.common.SectionCard
+import com.muhasabah.app.ui.common.app
+import com.muhasabah.app.ui.common.nav
+import com.muhasabah.app.ui.common.rememberLoader
+
+private data class SiteSettingsInfo(val siteTheme: String?, val staff: Boolean)
+
+/** The website's /dashboard/settings — সেটিংস ও থিম (theme is kept on this device only, like the site). */
+@Composable
+fun MeSettingsScreen() {
+    val site = app().site
+    val nav = nav()
+    val context = LocalContext.current
+    // Site theme + staff links come from the page; the screen works without them (offline).
+    val loader = rememberLoader(Unit) {
+        val flight = site.page("/dashboard/settings")
+        SiteSettingsInfo(parseMeSiteTheme(flight), "সাইটের গ্লোবাল চেহারা" in textLeaves(flight.main()))
+    }
+    val info = loader.value
+    val mode by remember { MeSettings.themeMode(context) }.collectAsState()
+    val themeId by remember { MeSettings.themeId(context) }.collectAsState()
+    val siteTheme = ME_THEMES.firstOrNull { it.id == info?.siteTheme }
+
+    Scaffold(topBar = { AppTopBar("সেটিংস", subtitle = "থিম, প্রোফাইল ও রিমাইন্ডার", onBack = nav::back) }) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                "সাইটের থিম উস্তাদজি ঠিক করেন। চাইলে আপনি শুধু নিজের ডিভাইসের জন্য আলাদা থিম বেছে নিতে পারেন।",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            MeCard("অ্যাপের আলো/অন্ধকার", Icons.Rounded.SettingsBrightness, "অ্যাপটি লাইট, ডার্ক নাকি ফোনের সেটিং অনুযায়ী চলবে।") {
+                val options = listOf(
+                    Triple("system", "ফোন অনুযায়ী", Icons.Rounded.SettingsBrightness),
+                    Triple("light", "লাইট", Icons.Rounded.LightMode),
+                    Triple("dark", "ডার্ক", Icons.Rounded.DarkMode),
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, (value, label, icon) ->
+                        SegmentedButton(
+                            selected = mode == value,
+                            onClick = { MeSettings.setThemeMode(context, value) },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        ) { Text(label, maxLines = 1) }
+                    }
+                }
+            }
+
+            MeCard("আমার থিম (শুধু এই ডিভাইসে)", Icons.Rounded.Palette, "শুধু আপনি দেখবেন — অন্য কারও চেহারা বদলাবে না। না বাছলে সাইটের থিম চলবে।") {
+                val local = ME_THEMES.firstOrNull { it.id == themeId }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (local != null) "এই ডিভাইসে আপনার থিম:" else "সাইটের থিম অনুসরণ করছেন:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(local?.name ?: siteTheme?.name ?: info?.siteTheme ?: "…", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            MeSettings.setThemeId(context, null)
+                            MeSettings.setThemeMode(context, siteTheme?.let { if (it.dark) "dark" else "light" } ?: "system")
+                        },
+                        enabled = local != null,
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("সাইটের থিমে ফিরুন")
+                    }
+                }
+                val selected = themeId ?: info?.siteTheme
+                fun choose(t: MeTheme) {
+                    MeSettings.setThemeId(context, t.id)
+                    MeSettings.setThemeMode(context, if (t.dark) "dark" else "light")
+                }
+                ThemeGroup("প্রস্তাবিত থিম", "কম ঝুঁকির, সবচেয়ে ভারসাম্যপূর্ণ ছয়টি", ME_RECOMMENDED_THEMES.mapNotNull { (id, why) -> ME_THEMES.firstOrNull { it.id == id }?.let { it to why } }, selected, ::choose)
+                ME_THEME_GROUPS.forEach { (group, title, note) ->
+                    ThemeGroup(title, note, ME_THEMES.filter { it.group == group }.map { it to null }, selected, ::choose)
+                }
+            }
+
+            val links = buildList {
+                add(Link(Icons.Rounded.Person, "প্রোফাইল", "নাম, ইমেইল, পাসওয়ার্ড ও আমলনামা প্রাইভেসি") { nav.open("me/profile") })
+                add(Link(Icons.Rounded.NotificationsActive, "রিমাইন্ডার ও পুশ", "নামাজের সময় ও নিষিদ্ধ সময়ের নোটিফিকেশন") { nav.open("me/prayer") })
+                if (info?.staff == true) {
+                    add(Link(Icons.Rounded.Palette, "সাইটের গ্লোবাল চেহারা", "সবার ডিফল্ট থিম ও ব্যাকগ্রাউন্ড (উস্তাদজি)") { nav.openSite("/dashboard/admin/appearance") })
+                    add(Link(Icons.Rounded.Shield, "সিস্টেম সেটিংস", "সিস্টেমের নীতি ও রক্ষণাবেক্ষণ (উস্তাদজি)") { nav.openSite("/dashboard/admin/settings") })
+                }
+            }
+            links.forEach { link ->
+                SectionCard(onClick = link.onClick) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(link.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(link.title, fontWeight = FontWeight.SemiBold)
+                            Text(link.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+private class Link(val icon: ImageVector, val title: String, val note: String, val onClick: () -> Unit)
+
+@Composable
+private fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, String?>>, selected: String?, onChoose: (MeTheme) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (theme, why) -> ThemeTile(theme, why, theme.id == selected, Modifier.weight(1f)) { onChoose(theme) } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeTile(theme: MeTheme, why: String?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.clip(shape)
+            .border(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+    ) {
+        Swatch(theme)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Text(theme.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (active) Icon(Icons.Rounded.Check, contentDescription = "নির্বাচিত", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        }
+        if (why != null) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    }
+}
+
+/** A tiny page mock in the theme's own colours (like the website's Swatch). */
+@Composable
+private fun Swatch(theme: MeTheme) {
+    Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(10.dp)).background(Color(theme.bg))) {
+        Box(Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp).fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp)).background(Color(theme.card)))
+        Box(Modifier.offset(x = 14.dp, y = 15.dp).width(30.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(theme.primary)))
+        Row(Modifier.align(Alignment.BottomStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(38.dp).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color(theme.accent)))
+            Box(Modifier.size(14.dp).clip(RoundedCornerShape(50)).background(Color(theme.primary)))
+        }
+        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).width(22.dp).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color(theme.card)))
+    }
+}

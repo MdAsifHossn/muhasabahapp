@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">মুহাসাবাহ</string>
+    <string name="notification_channel_name">সাধারণ বিজ্ঞপ্তি</string>
+    <string name="notification_channel_description">মুহাসাবাহ থেকে রিমাইন্ডার ও খবর</string>
+</resources>

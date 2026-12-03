@@ -1,0 +1,37 @@
+package com.muhasabah.app
+
+import android.app.Application
+import com.muhasabah.app.data.AuthRepository
+import com.muhasabah.app.data.CatalogRepository
+import com.muhasabah.app.data.ContentApi
+import com.muhasabah.app.data.PrayerStore
+import com.muhasabah.app.data.buildHttpClient
+import com.muhasabah.app.push.PushSetup
+
+/** Simple manual dependency container, reachable from composables via [LocalApp]. */
+class MuhasabahApplication : Application() {
+    lateinit var http: okhttp3.OkHttpClient
+        private set
+    lateinit var site: com.muhasabah.app.data.site.SiteBridge
+        private set
+    lateinit var catalog: CatalogRepository
+        private set
+    lateinit var api: ContentApi
+        private set
+    lateinit var auth: AuthRepository
+        private set
+    lateinit var prayerStore: PrayerStore
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        http = buildHttpClient(this)
+        site = com.muhasabah.app.data.site.SiteBridge(http)
+        catalog = CatalogRepository(this)
+        api = ContentApi(http)
+        auth = AuthRepository(http)
+        prayerStore = PrayerStore(this)
+        PushSetup.createChannel(this)
+        com.muhasabah.app.push.PrayerAlarms.schedule(this)
+    }
+}
