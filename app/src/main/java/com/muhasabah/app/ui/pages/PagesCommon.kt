@@ -55,24 +55,22 @@ import com.muhasabah.app.ui.common.app
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 // ── Small shared pieces for this feature's screens ───────────────────────
 
-/** Hero band like the website's `hero-surface` (deep teal gradient). */
-val PagesHeroBrush = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF0B3B40), Color(0xFF123236)))
-val PagesHeroMuted = Color(0xFFBFD8D5)
-val PagesGold = Color(0xFFB7791F)
-val PagesGoldSoft = Color(0xFFF3D48A)
+/** Muted text on the hero. */
+val PagesHeroMuted: Color @Composable get() = palette.onHeroMuted
+/** Gold accent that stays readable as text on light cards (the palette's gold in dark mode). */
+val PagesGold: Color @Composable get() = com.muhasabah.app.ui.amal.AmalGold
+/** Light gold for use on the hero and on generated book covers. */
+val PagesGoldSoft: Color @Composable get() = palette.gold
 
+/** Hero band like the website's `hero-surface` — the shared [HeroCard]. */
 @Composable
 fun PagesHero(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(
-        modifier.fillMaxWidth()
-            .background(PagesHeroBrush, MaterialTheme.shapes.large)
-            .padding(20.dp),
-    ) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { content() }
-    }
+    HeroCard(modifier, shape = MaterialTheme.shapes.large) { content() }
 }
 
 /** Search box with a clear button; [onSearch] fires on the keyboard's search key. */
@@ -96,7 +94,7 @@ fun PagesSearchField(value: String, onValueChange: (String) -> Unit, placeholder
 
 /** A horizontal row of single-choice chips. */
 @Composable
-fun <T> PagesChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, color: (T) -> Color? = { null }) {
+fun <T> PagesChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, color: @Composable (T) -> Color? = { null }) {
     LazyRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
         items(options, key = { it.second }) { (value, label) ->
             val tone = color(value) ?: MaterialTheme.colorScheme.primary
@@ -104,7 +102,7 @@ fun <T> PagesChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) 
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 label = { Text(label, fontWeight = FontWeight.SemiBold) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = tone, selectedLabelColor = Color.White),
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = tone, selectedLabelColor = MaterialTheme.colorScheme.surface),
             )
         }
     }

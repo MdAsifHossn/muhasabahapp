@@ -68,6 +68,8 @@ import com.muhasabah.app.ui.common.SectionCard
 import com.muhasabah.app.ui.common.app
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 // ── /dashboard/admin — সারসংক্ষেপ ─────────────────────────────────────────
 
@@ -88,20 +90,17 @@ private fun AdminBody(d: StaffAdminOverview) {
     val nav = nav()
     LazyColumn(contentPadding = StaffListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))).padding(18.dp),
-            ) {
-                Text("প্রতিদিনের আমলনামা", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+            HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
+                Text("প্রতিদিনের আমলনামা", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        Text("আজ জমা দিয়েছেন", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        if (d.dateLine.isNotBlank()) Text(d.dateLine, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                        Text("আজ জমা দিয়েছেন", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (d.dateLine.isNotBlank()) Text(d.dateLine, color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("${d.submitted}/${d.totalMembers}", color = Color(0xFFEBE6DA), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("${d.submitted}/${d.totalMembers}", color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("সদস্যরা প্রতিদিন আমলনামা জমা দেন — কোনো মেয়াদ সেটআপের দরকার নেই।", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                Text("সদস্যরা প্রতিদিন আমলনামা জমা দেন — কোনো মেয়াদ সেটআপের দরকার নেই।", color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
@@ -117,7 +116,7 @@ private fun AdminBody(d: StaffAdminOverview) {
         }
         d.unsetGenderNote?.let { note ->
             item {
-                Surface(onClick = { nav.openSite("/dashboard/admin/members") }, color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(16.dp)) {
+                Surface(onClick = { nav.openSite("/dashboard/admin/members") }, color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp)) {
                     Text("$note →", Modifier.padding(14.dp), color = StaffWarning, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -235,7 +234,7 @@ fun StaffSettingsScreen() {
 
 @Composable
 private fun IconBox(icon: ImageVector) {
-    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
     }
 }
@@ -409,7 +408,7 @@ private fun Choice(selected: Boolean, modifier: Modifier, onClick: () -> Unit, c
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
     ) { Column(Modifier.padding(10.dp)) { content() } }

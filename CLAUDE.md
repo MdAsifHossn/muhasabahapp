@@ -1,8 +1,9 @@
 # মুহাসাবাহ — native Android app (Kotlin + Jetpack Compose)
 
-Hybrid app for the site **https://amalnama.vercel.app**: prayer times, Quran, hadith, dua, 99 names
-and login are native Compose screens; the logged-in dashboard (amalnama, reviews, groups, messages,
-admin) and other site-only pages run in an in-app WebView that shares the login cookie.
+Fully native app for the site **https://amalnama.vercel.app** — no WebView. Every site page (Quran,
+hadith, dua, names, prayer, the whole logged-in dashboard, ustad/admin panels) is a Compose screen.
+The site has no JSON API for most pages, so the app reads the same React Server Components payload the
+site's pages use and calls the site's own server actions (see `data/site/`).
 
 - Package: `com.muhasabah.app` · App name: `মুহাসাবাহ`
 - Web app source lives in `D:\Asif\muhasabah` (Next.js). **Read-only from here — never edit it.**
@@ -16,32 +17,55 @@ admin) and other site-only pages run in an in-app WebView that shares the login 
   core-splashscreen, Firebase Messaging.
 
 ## Layout (`app/src/main/java/com/muhasabah/app/`)
-- `MuhasabahApplication.kt` — shared OkHttp client, `catalog`, `api`, `auth`, `prayerStore`.
+- `MuhasabahApplication.kt` — shared OkHttp `http`, `catalog`, `api`, `auth`, `prayerStore`, `site` (SiteBridge).
 - `MainActivity.kt` — splash, edge-to-edge, opens `url` extra (notification) / site links (VIEW intent).
 - `data/` — `Models.kt`, `Http.kt` (SITE, WebView-backed CookieJar, offline cache), `Repository.kt`
-  (bundled catalogs, site JSON API, better-auth login, prayer-place prefs).
-- `ui/AppRoot.kt` — bottom tabs (হোম, কুরআন, হাদীস, দোয়া, আমলনামা), routes, `openTarget` maps site
-  paths (`/quran`, `/dua/{id}`, `/dashboard/hadith/{book}/{n}`, `/names-of-allah`, `/dashboard`) to
-  native screens; anything else opens in the web screen.
-- `ui/home`, `ui/quran`, `ui/hadith`, `ui/dua`, `ui/names` — native screens.
-- `ui/account/AccountScreen.kt` — native login/sign-up, then the dashboard WebView. App-only CSS hides
-  the site's bottom nav; the top-bar menu button opens the site's "আরও" sheet via JS.
-- `ui/web/SiteWebView.kt` — WebView (kept alive across tabs), external links/files → system apps.
-- `push/` — `PushSetup` (subscribe to topic `all`, log token, tag `MuhasabahPush`), messaging service.
-- `app/src/main/assets/data/*.json` — catalogs exported from the website (surahs, hadith books/sections,
-  duas, names). Regenerate with `npm run export-data` (reads the website repo, writes only here).
+  (bundled catalogs, site JSON API incl. `/api/quran`, better-auth login, `PrayerStore`).
+- `data/site/` — talking to the site's pages:
+  - `SiteBridge.page(path)` → `Flight` (GET with header `RSC: 1`; `LoggedOutException` on a /login redirect).
+  - `SiteBridge.action(name, pagePath, args…)` → calls a `"use server"` function; its id is found by name in
+    that page's JS chunks. Args are JSON values, or a `Form` (multipart) for FormData actions.
+  - `Flight.kt` (parser, `firstProps("ClientComponent")`, `textLeaves`), `DashboardData.kt` (`main()` = the
+    page segment, `decode<T>()`), and one `<Feature>Data.kt` per feature (Amal, Social, Me, Pages, Staff, Quran).
+- `ui/AppRoot.kt` — bottom tabs (হোম, কুরআন, হাদীস, দোয়া, আমলনামা), NavHost. `siteLinks` maps website paths
+  to native routes (each feature's `<feature>Links` + `coreLinks`); `Navigator.openSite(path)` uses it.
+- Feature packages, each with `<Feature>Graph.kt` (`<feature>Links` + `<feature>Graph()`):
+  `ui/dashboard` (home, daily amalnama), `ui/amal` (history, grid, progress, leaderboard), `ui/social`
+  (messages, groups, notices, reviews, notifications), `ui/me` (profile, settings, books, bookmarks, prayer,
+  offline Quran), `ui/pages` (calendar, mahram, prayer duas, library), `ui/staff` (ustad + admin panels),
+  `ui/quran` (home, reader/mushaf, tafsir, audio, settings). Plus `ui/home`, `ui/hadith`, `ui/dua`, `ui/names`.
+- `ui/common/` — `Components.kt`, `Loading.kt` (`rememberLoader`, `LoadContent`), `Nav.kt` (`nav()`, `SiteLink`),
+  `Design.kt` (design system: `AppCard` 3D card, `HeroCard`, `HeroButton`, `QuickTile`/`TileGrid`, `StatPill`,
+  `SectionTitle`, `Modifier.bounceClick`), `BottomBar.kt` (floating tab bar).
+- `ui/theme/` — `Theme.kt` (Material schemes, status-bar icons), `Palette.kt` (`palette.*` hero/gold/status colours per
+  light/dark, `heroBrush`, `Color.tuned()`). **Never hard-code `Color(0x…)` in screens** — use these or `colorScheme`.
+- `data/quran/` — offline Quran: `QuranBundle` (all 114 surahs from `assets/quran/text`, tafsir 166 bundled),
+  `QuranAudioCache` (media3 SimpleCache, kept), `QuranTafsirStore`, `QuranDownloads` (WorkManager downloads).
+  Downloads screen: route `quran/downloads` (site path `/dashboard/offline`). Regenerate text: `npm run export-quran`.
+  The IndoPak Nastaleeq font may NOT be bundled (QuranWBW licence) — downloaded on first use; Scheherazade New (OFL) is bundled.
+- `push/` — `PushSetup` (FCM topic `all`, tag `MuhasabahPush`), messaging service, `PrayerAlarms` (local
+  waqt / forbidden-time reminders, rules from the site's `src/lib/forbidden-times.ts`; re-armed on boot).
+- `app/src/debug/.../ProbeReceiver.kt` — debug-only receiver that replays a request with the app's cookie
+  and writes the reply to `files/probe/<out>` (for reading live payloads; GET only).
+- `app/src/main/assets/data/*.json` — catalogs exported from the website. Regenerate with `npm run export-data`.
+  Mahram / salat-duas / juz data: from `D:\Asif\muhasabah` run
+  `node_modules/.bin/tsx --tsconfig tsconfig.json D:/Asif/muhasabahapp/tools/export-pages-data.ts`
+  (both only read the website repo and write here).
 - `resources/make-assets.mjs` — renders launcher icons, `app_logo`, `splash_icon` from `resources/logo.svg`
   (`npm run assets`).
 
 ## Commands (PowerShell, from repo root)
 - First set: `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`
-- Debug APK: `.\gradlew.bat assembleDebug` → `app\build\outputs\apk\debug\app-debug.apk`
+- Debug APK: `.\gradlew.bat assembleDebug` → `app\build\outputs\apk\debug\app-debug.apk` (slow on the emulator: ~20 s start)
+- Release APK (R8, fast, ~8 MB, for phones): `.\gradlew.bat assembleRelease` → `app\build\outputs\apk\release\app-release.apk`.
+  Signed with your key from `keystore.properties` (git-ignored) if present, otherwise the debug key (sideload only).
 - Install: `adb install -r app\build\outputs\apk\debug\app-debug.apk` (adb in `%LOCALAPPDATA%\Android\Sdk\platform-tools`)
-- Emulator: AVD `Medium_Phone_API_37.0`; start with `-gpu swiftshader_indirect -memory 4096`.
+- Emulator: AVD `Medium_Phone_API_37.0`; start with `-gpu swiftshader_indirect -memory 4096 -no-snapshot-load`.
   `-gpu host` left the screen white/black on this PC; default 2 GB memory → ANR dialogs.
-  Right after boot the first app frame can stay black for a few seconds — relaunch the app.
+  Right after boot the first app frame can stay black for a few seconds, and "Pixel Launcher isn't
+  responding" dialogs appear for a while — tap Wait / relaunch the app.
 - Screenshot: `adb exec-out screencap -p > screen.png`; text dump: `adb shell uiautomator dump`
-  (in Git Bash set `MSYS_NO_PATHCONV=1`).
+  (in Git Bash set `MSYS_NO_PATHCONV=1`). Quote deep links containing `&` inside `adb shell "am start … 'url'"`.
 
 ## Firebase push
 - The user places `google-services.json` at `app/google-services.json` themselves (git-ignored).
@@ -51,3 +75,5 @@ admin) and other site-only pages run in an in-app WebView that shares the login 
 
 ## Rules
 - The user runs git (init/commit/push) themselves.
+- Edit source with Write/Edit or node scripts: PowerShell Get-Content/Set-Content corrupts the Bengali text.
+- Test with the user's own login on the emulator; never use passwords. Site actions change real data.

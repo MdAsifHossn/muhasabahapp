@@ -96,14 +96,16 @@ import com.muhasabah.app.ui.common.rememberToast
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.theme.heroBrush
+import com.muhasabah.app.ui.common.AppCard
 
-private val GroupAvatarBrush = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1A7F82)))
-private val FemaleColor = Color(0xFFDB2777)
+private val FemaleColor: Color @Composable get() = palette.female
 
 @Composable
 private fun GroupAvatar(size: Int = 46) {
-    Box(Modifier.size(size.dp).background(GroupAvatarBrush, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Groups, null, tint = Color(0xFFEBE6DA), modifier = Modifier.size((size * 0.48).dp))
+    Box(Modifier.size(size.dp).background(heroBrush, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Groups, null, tint = palette.gold, modifier = Modifier.size((size * 0.48).dp))
     }
 }
 
@@ -158,14 +160,12 @@ fun GroupsScreen() {
                         }
                     } else {
                         item {
-                            Card(
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                list.groups.forEachIndexed { i, g ->
-                                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    GroupRow(g) { nav.open("social/group/${g.id}") }
+                            AppCard(Modifier.fillMaxWidth(), padding = 0.dp) {
+                                Column {
+                                    list.groups.forEachIndexed { i, g ->
+                                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        GroupRow(g) { nav.open("social/group/${g.id}") }
+                                    }
                                 }
                             }
                         }
@@ -267,10 +267,10 @@ private fun UserPicker(site: SiteBridge, selected: List<SocialPickUser>, onChang
             placeholder = { Text("নাম দিয়ে খুঁজুন…") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth(),
         )
-        Surface(shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
+        Surface(shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
             Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                 when {
                     loading && visible.isEmpty() -> Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -326,7 +326,7 @@ private fun CreateGroupSheet(site: SiteBridge, onDismiss: () -> Unit, onCreated:
                 label = { Text("গ্রুপের নাম") },
                 placeholder = { Text("যেমন: কুরআন শিক্ষা হালাকা") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Text("সদস্য যোগ করুন", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -347,7 +347,7 @@ private fun CreateGroupSheet(site: SiteBridge, onDismiss: () -> Unit, onCreated:
                 },
                 enabled = !pending && name.trim().length >= 2,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
             ) {
                 if (pending) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(8.dp)) }
                 Text("গ্রুপ তৈরি করুন" + if (picked.isNotEmpty()) " (${bn(picked.size)} জন যোগ হবেন)" else "")
@@ -443,13 +443,13 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                         onValueChange = { name = it.take(60) },
                         label = { Text("গ্রুপের নাম") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f),
                     )
                     Button(
                         onClick = { run("rename", "নাম বদলানো হয়েছে") { site.socialRenameGroup(group.id, name) } },
                         enabled = busy == null && name.trim() != group.name && name.trim().length >= 2,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                     ) { Text("সংরক্ষণ") }
                 }
             }
@@ -465,7 +465,7 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                 }
             }
             if (adding) {
-                Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
+                Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         UserPicker(site, picked, { picked = it }, excludeIds = group.members.map { it.userId }.toSet())
                         Button(
@@ -476,12 +476,12 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                             },
                             enabled = picked.isNotEmpty() && busy == null,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(10.dp),
                         ) { Text(bn(picked.size) + " জনকে যোগ করুন") }
                     }
                 }
             }
-            Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
+            Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, scheme.outlineVariant), color = scheme.surface) {
                 Column {
                     group.members.forEachIndexed { i, m ->
                         if (i > 0) HorizontalDivider(color = scheme.outlineVariant)
@@ -530,7 +530,7 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                     },
                     enabled = busy == null,
                     modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(10.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -546,7 +546,7 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                         enabled = busy == null,
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.error),
                         modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))

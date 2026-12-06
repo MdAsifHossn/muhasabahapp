@@ -54,6 +54,7 @@ import com.muhasabah.app.data.site.parseStaffUsers
 import com.muhasabah.app.data.site.resetStaffUserPassword
 import com.muhasabah.app.data.site.saveStaffUser
 import com.muhasabah.app.data.site.setStaffGroupCreator
+import com.muhasabah.app.data.site.setStaffAmalAdmin
 import com.muhasabah.app.data.site.staffPage
 import com.muhasabah.app.ui.common.AppTopBar
 import com.muhasabah.app.ui.common.SectionCard
@@ -129,7 +130,7 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
             }
         }
         if (unset > 0) item {
-            Surface(color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp)) {
                 Text(
                     "${bn(unset)} জন ব্যবহারকারীর লিঙ্গ নির্ধারিত নেই — তারা শুধু “সবার” আমল পাচ্ছেন। সম্পাদনা করে পুরুষ/নারী নির্বাচন করুন।",
                     Modifier.padding(14.dp), color = StaffWarning, style = MaterialTheme.typography.bodyMedium,
@@ -168,6 +169,7 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
                                 if (!u.isActive) StaffPill("নিষ্ক্রিয়", StaffDanger)
                                 if (u.hideAmalnama) StaffPill("আমলনামা গোপন", MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.VisibilityOff)
                                 if (u.role == "MEMBER" && u.groupCreator) StaffPill("গ্রুপ নির্মাতা")
+                                if (u.role == "MEMBER" && u.amalAdmin == true) StaffPill("অ্যাডমিন", StaffGold)
                             }
                             Text(
                                 "যোগদান ${bnDate(u.joinedAt)}" + if (u.hideAmalnama) "" else " • ${bn(u.entryCount)} দিনের আমলনামা",
@@ -176,11 +178,30 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
                         }
                     }
                     if (u.role == "MEMBER") {
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), shape = RoundedCornerShape(12.dp)) {
+                        // অ্যাডমিন ক্ষমতা first: the website stores it as User.amalAdmin (needs the website update to save).
+                        val isAdmin = u.amalAdmin == true
+                        Surface(color = StaffGold.copy(alpha = 0.10f), shape = RoundedCornerShape(10.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("অ্যাডমিন ক্ষমতা", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    Text("সবার আমল দেখবেন, মতামত ও বার্তা দেবেন, জমার নোটিফিকেশন পাবেন", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = isAdmin, enabled = !runner.busy && u.isActive, onCheckedChange = { next ->
+                                    runner.run(null) {
+                                        try {
+                                            site.setStaffAmalAdmin(u.id, next)
+                                        } catch (e: com.muhasabah.app.data.ApiException) {
+                                            if (u.amalAdmin == null) throw com.muhasabah.app.data.ApiException("অ্যাডমিন ক্ষমতা সংরক্ষণ হবে ওয়েবসাইটে আপডেট লাগানোর পর।") else throw e
+                                        }
+                                    }
+                                })
+                            }
+                        }
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("গ্রুপ তৈরির অনুমতি", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                    Text("গ্রুপ খুলতে ও সদস্য যোগ করতে পারবেন", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("গ্রুপ চ্যাট খুলতে ও সদস্য যোগ করতে পারবেন", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(checked = u.groupCreator, enabled = !runner.busy && u.isActive, onCheckedChange = { next ->
                                     runner.run(null) { site.setStaffGroupCreator(u.id, next) }
@@ -271,7 +292,7 @@ private fun UserForm(editing: StaffUser?, isSelf: Boolean, runner: StaffRunner, 
         StaffSelect("লিঙ্গ", gender, listOf("" to "নির্বাচন করুন", "MALE" to "পুরুষ", "FEMALE" to "নারী"), { gender = it }, Modifier.weight(1f))
     }
     StaffCheck("অ্যাকাউন্ট সক্রিয়", "নিষ্ক্রিয় করলে সব ডিভাইস থেকে সাথে সাথে লগআউট হয়ে যাবে।", if (isSelf) true else active, { active = it }, enabled = !isSelf)
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), shape = RoundedCornerShape(12.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), shape = RoundedCornerShape(10.dp)) {
         Text(
             "সদস্য: নিজের আমলনামা • উস্তাদজি: সদস্যদের আমলনামা দেখা, মন্তব্য, রিভিউ, নোটিশ, আমল আইটেম ও সম্পূর্ণ ব্যবস্থাপনা।",
             Modifier.padding(10.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -438,8 +438,8 @@ val QURAN_RECITERS = listOf(
 data class TafsirOption(val id: Int, val label: String, val fullName: String)
 
 val TAFSIR_OPTIONS = listOf(
-    TafsirOption(166, "আবু বকর জাকারিয়া", "তাফসীর আবু বকর জাকারিয়া"),
     TafsirOption(164, "ইবনে কাসীর", "তাফসীর ইবনে কাসীর"),
+    TafsirOption(166, "আবু বকর জাকারিয়া", "তাফসীর আবু বকর জাকারিয়া"),
     TafsirOption(165, "আহসানুল বায়ান", "তাফসীর আহসানুল বায়ান"),
 )
 

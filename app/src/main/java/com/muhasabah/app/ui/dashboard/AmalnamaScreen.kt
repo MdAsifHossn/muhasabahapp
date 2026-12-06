@@ -21,11 +21,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +74,9 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.common.rememberToast
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.theme.tuned
+import com.muhasabah.app.ui.common.HeroCard
 
 /** Daily amalnama form — the website's /dashboard/amalnama (today / yesterday). */
 @Composable
@@ -117,18 +120,22 @@ private val WAQTS = listOf(
     Waqt("ইশা ও তাহাজ্জুদ", Regex("^(ইশা|তাহাজ্জুদ)")),
 )
 
-/** Category colours, close to the website's category hues. */
+/**
+ * Category colours, close to the website's category hues. Palette colours where one matches; the
+ * remaining website hues have no palette slot, so they are tuned() for the current mode.
+ */
+@Composable
 fun categoryColor(category: String): Color = when (category) {
-    "SALAH" -> Color(0xFF0F766E)
-    "JUMUAH" -> Color(0xFFB7791F)
-    "QURAN" -> Color(0xFF2563EB)
-    "DHIKR" -> Color(0xFF7C3AED)
-    "SUNNAH" -> Color(0xFF15803D)
-    "CHARACTER" -> Color(0xFFDB2777)
-    "SERVICE" -> Color(0xFFEA580C)
-    "SELF_DISCIPLINE" -> Color(0xFF0E7490)
-    "READING" -> Color(0xFF9333EA)
-    else -> Color(0xFF64748B)
+    "SALAH" -> Color(0xFF0F766E).tuned()
+    "JUMUAH" -> Color(0xFFB7791F).tuned()
+    "QURAN" -> palette.info
+    "DHIKR" -> palette.violet
+    "SUNNAH" -> palette.success
+    "CHARACTER" -> palette.female
+    "SERVICE" -> palette.orange
+    "SELF_DISCIPLINE" -> Color(0xFF0E7490).tuned()
+    "READING" -> Color(0xFF9333EA).tuned()
+    else -> palette.neutral
 }
 
 private class Group(val key: String, val label: String, val sections: List<Pair<String?, List<DailyFormItem>>>)
@@ -199,7 +206,7 @@ private fun AmalnamaForm(data: AmalnamaDay, onSaved: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             data.notices.forEach { msg ->
-                item { Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(16.dp)) { Text(msg, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium) } }
+                item { Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp)) { Text(msg, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium) } }
             }
             item { SummaryCard(data, percent, score, max, doneCount, dirty) }
             if (data.periodDay != null) item {
@@ -276,22 +283,21 @@ private fun firstGroupIndex(data: AmalnamaDay, groups: List<Group>, index: Int):
 
 @Composable
 private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Double, doneCount: Int, dirty: Boolean) {
-    val gradient = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(gradient).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val p = palette
+    val onHero = p.onHero
+    HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(104.dp)) {
             CircularProgressIndicator(
                 progress = { percent / 100f },
                 modifier = Modifier.size(104.dp),
-                color = Color(0xFFEBE6DA),
-                trackColor = Color.White.copy(alpha = 0.15f),
+                color = p.gold,
+                trackColor = onHero.copy(alpha = 0.15f),
                 strokeWidth = 10.dp,
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${bn(percent)}%", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("সম্পন্ন", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                Text("${bn(percent)}%", color = onHero, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("সম্পন্ন", color = onHero.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.width(16.dp))
@@ -302,11 +308,11 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
                 if (data.status == "LOCKED") add("লক করা")
                 if (data.meta.isExcused) add("ওজরের দিন")
             }
-            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = Color(0xFFF4E7C3), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("পয়েন্ট ${bn(trim(score))}/${bn(trim(max))}", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = p.gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = onHero, fontWeight = FontWeight.Bold)
+            Text("পয়েন্ট ${bn(trim(score))}/${bn(trim(max))}", color = onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
             val statusLine = when {
                 dirty -> "পরিবর্তন সংরক্ষণ হয়নি"
                 data.status == "SUBMITTED" -> "জমা দেওয়া হয়েছে"
@@ -314,8 +320,9 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
                 data.status == "LOCKED" -> "লক করা — শুধু দেখা যাবে"
                 else -> "এখনো সংরক্ষণ হয়নি"
             }
-            Text(statusLine, color = if (dirty) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            Text(statusLine, color = if (dirty) p.gold else onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
         }
+    }
     }
 }
 
@@ -374,9 +381,11 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
             val n = (value as? Number)?.toDouble() ?: 0.0
             Column(Modifier.padding(vertical = 6.dp)) {
                 ItemTitle(item, Modifier)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    IconButton(onClick = { onChange((n - 1).coerceAtLeast(0.0)) }, enabled = !readOnly && n > 0) { Icon(Icons.Rounded.Remove, contentDescription = "কমান") }
-                    var text by remember(n) { mutableStateOf(if (n == 0.0) "" else trim(n)) }
+                val target = item.targetValue
+                // Free typing (no −/+ steppers); "লক্ষ্য পূরণ" fills the target in one tap.
+                var text by remember(item.id) { mutableStateOf(if (n == 0.0) "" else trim(n)) }
+                LaunchedEffect(n) { if ((text.toDoubleOrNull() ?: 0.0) != n) text = if (n == 0.0) "" else trim(n) }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { s ->
@@ -386,20 +395,27 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         },
                         enabled = !readOnly,
                         singleLine = true,
-                        placeholder = { Text("০") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(96.dp),
+                        placeholder = { Text("সংখ্যা লিখুন") },
+                        suffix = item.unit?.takeIf { it.isNotBlank() }?.let { u -> { Text(u, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { onChange(n + 1) }, enabled = !readOnly) { Icon(Icons.Rounded.Add, contentDescription = "বাড়ান") }
-                    Spacer(Modifier.width(6.dp))
-                    val target = item.targetValue
-                    Text(
-                        listOfNotNull(item.unit, target?.let { "লক্ষ্য ${bn(trim(it))}" }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (target != null && target > 0) {
+                        Spacer(Modifier.width(10.dp))
+                        val reached = n >= target
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { text = trim(target); onChange(target) },
+                            enabled = !readOnly && !reached,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Icon(if (reached) Icons.Rounded.CheckCircle else Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (reached) "পূরণ হয়েছে" else "লক্ষ্য ${bn(trim(target))} পূরণ", maxLines = 1)
+                        }
+                    }
                 }
-                val target = item.targetValue
                 if (target != null && target > 0) {
                     androidx.compose.material3.LinearProgressIndicator(
                         progress = { (n / target).toFloat().coerceIn(0f, 1f) },

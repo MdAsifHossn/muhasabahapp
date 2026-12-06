@@ -75,6 +75,8 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.AppCard
 
 /** Quietly reloads [loader] whenever the screen comes back into view (after the first time). */
 @Composable
@@ -171,7 +173,7 @@ private fun NoticeBadges(n: SocialNotice) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (n.pinned) Pill("পিন করা", scheme.tertiary, Icons.Rounded.PushPin)
-        n.audience?.let { Pill(it, if (it.startsWith("বোন")) Color(0xFFDB2777) else Color(0xFF2563EB)) }
+        n.audience?.let { Pill(it, if (it.startsWith("বোন")) palette.female else palette.info) }
         Spacer(Modifier.weight(1f))
         Text(n.ago, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
     }
@@ -191,14 +193,8 @@ private fun Pill(text: String, color: Color, icon: ImageVector? = null) {
 @Composable
 private fun NoticeCard(n: SocialNotice, compact: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    androidx.compose.material3.Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = if (n.pinned) scheme.tertiary.copy(alpha = 0.10f) else scheme.surface),
-        border = BorderStroke(1.dp, if (n.pinned) scheme.tertiary.copy(alpha = 0.4f) else scheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick, padding = 0.dp) {
+        Column(Modifier.fillMaxWidth().background(if (n.pinned) scheme.tertiary.copy(alpha = 0.10f) else Color.Transparent).padding(16.dp)) {
             NoticeBadges(n)
             Spacer(Modifier.height(8.dp))
             Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -326,18 +322,12 @@ fun NotificationsScreen() {
 private fun NotificationRow(n: SocialNotification, read: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (icon, tone) = when (n.kind) {
-        "MESSAGE" -> Icons.Rounded.ChatBubbleOutline to Color(0xFF2563EB)
-        "STREAK" -> Icons.Rounded.LocalFireDepartment to Color(0xFFEA580C)
-        else -> Icons.Rounded.Campaign to Color(0xFFB7791F)
+        "MESSAGE" -> Icons.Rounded.ChatBubbleOutline to palette.info
+        "STREAK" -> Icons.Rounded.LocalFireDepartment to palette.orange
+        else -> Icons.Rounded.Campaign to palette.warning
     }
-    androidx.compose.material3.Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = if (read) scheme.surface else scheme.primaryContainer.copy(alpha = 0.6f)),
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick, padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().background(if (read) Color.Transparent else scheme.primaryContainer.copy(alpha = 0.6f)).padding(14.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.size(38.dp).background(tone.copy(alpha = 0.15f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = tone, modifier = Modifier.size(20.dp))
             }

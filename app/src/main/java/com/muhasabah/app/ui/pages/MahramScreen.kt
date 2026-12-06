@@ -47,6 +47,7 @@ import com.muhasabah.app.ui.common.SectionCard
 import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
 
 private val MAHRAM_STATUSES = listOf(
     "all" to "সব সম্পর্ক",
@@ -58,8 +59,8 @@ private val MAHRAM_STATUSES = listOf(
 
 @Composable
 private fun statusColor(status: String): Color = when (status) {
-    "mahram" -> Color(0xFF15803D)
-    "conditional" -> Color(0xFFB45309)
+    "mahram" -> palette.success
+    "conditional" -> palette.warning
     "spouse" -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

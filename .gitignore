@@ -14,3 +14,11 @@ node_modules/
 
 # Firebase config — kept out of git
 app/google-services.json
+
+# Release signing (never commit)
+keystore.properties
+*.jks
+*.keystore
+
+# Sideload release files (upload to GitHub releases, not git)
+/release/

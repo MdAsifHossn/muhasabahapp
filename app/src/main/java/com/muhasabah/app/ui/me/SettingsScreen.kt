@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SettingsBrightness
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +71,32 @@ import com.muhasabah.app.ui.common.rememberLoader
 private data class SiteSettingsInfo(val siteTheme: String?, val staff: Boolean)
 
 /** The website's /dashboard/settings — সেটিংস ও থিম (theme is kept on this device only, like the site). */
+/** Current version + "আপডেট দেখুন" (the same check the app runs on start, without the 6-hour pause). */
+@Composable
+private fun AppUpdateCard() {
+    val context = LocalContext.current
+    val http = com.muhasabah.app.ui.common.app().http
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var found by remember { mutableStateOf<com.muhasabah.app.update.AppUpdater.Release?>(null) }
+    MeCard("অ্যাপ আপডেট", Icons.Rounded.SystemUpdate, "এই ফোনে সংস্করণ ${com.muhasabah.app.update.AppUpdater.currentName}। নতুন সংস্করণ এলে অ্যাপ নিজেই জানাবে।") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(note ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            OutlinedButton(enabled = !checking, onClick = {
+                checking = true; note = null
+                scope.launch {
+                    val r = runCatching { com.muhasabah.app.update.AppUpdater.check(context, http, force = true) }
+                    checking = false
+                    r.onSuccess { if (it == null) note = "আপনার অ্যাপ সর্বশেষ সংস্করণে আছে।" else found = it }
+                    r.onFailure { note = "আপডেট দেখা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন।" }
+                }
+            }) { Text(if (checking) "দেখা হচ্ছে…" else "আপডেট দেখুন") }
+        }
+    }
+    found?.let { com.muhasabah.app.update.UpdateDialog(it) { found = null } }
+}
+
 @Composable
 fun MeSettingsScreen() {
     val site = app().site
@@ -93,6 +123,8 @@ fun MeSettingsScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            AppUpdateCard()
+
             MeCard("অ্যাপের আলো/অন্ধকার", Icons.Rounded.SettingsBrightness, "অ্যাপটি লাইট, ডার্ক নাকি ফোনের সেটিং অনুযায়ী চলবে।") {
                 val options = listOf(
                     Triple("system", "ফোন অনুযায়ী", Icons.Rounded.SettingsBrightness),
@@ -102,8 +134,8 @@ fun MeSettingsScreen() {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, (value, label, icon) ->
                         SegmentedButton(
-                            selected = mode == value,
-                            onClick = { MeSettings.setThemeMode(context, value) },
+                            selected = themeId == null && mode == value,
+                            onClick = { MeSettings.setThemeId(context, null); MeSettings.setThemeMode(context, value) },
                             shape = SegmentedButtonDefaults.itemShape(index, options.size),
                             icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         ) { Text(label, maxLines = 1) }
@@ -111,37 +143,35 @@ fun MeSettingsScreen() {
                 }
             }
 
-            MeCard("আমার থিম (শুধু এই ডিভাইসে)", Icons.Rounded.Palette, "শুধু আপনি দেখবেন — অন্য কারও চেহারা বদলাবে না। না বাছলে সাইটের থিম চলবে।") {
+            MeCard("আমার থিম (শুধু এই ডিভাইসে)", Icons.Rounded.Palette, "শুধু আপনি দেখবেন — অন্য কারও চেহারা বদলাবে না। না বাছলে উপরের লাইট/ডার্ক ডিফল্ট চলবে।") {
                 val local = ME_THEMES.firstOrNull { it.id == themeId }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (local != null) "এই ডিভাইসে আপনার থিম:" else "সাইটের থিম অনুসরণ করছেন:",
+                            if (local != null) "এই ডিভাইসে আপনার থিম:" else "ডিফল্ট থিম চলছে",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(local?.name ?: siteTheme?.name ?: info?.siteTheme ?: "…", fontWeight = FontWeight.Bold)
+                        Text(local?.name ?: "অ্যাপের ডিফল্ট", fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = {
                             MeSettings.setThemeId(context, null)
-                            MeSettings.setThemeMode(context, siteTheme?.let { if (it.dark) "dark" else "light" } ?: "system")
                         },
                         enabled = local != null,
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("সাইটের থিমে ফিরুন")
+                        Text("ডিফল্টে ফিরুন")
                     }
                 }
-                val selected = themeId ?: info?.siteTheme
+                val selected = themeId
                 fun choose(t: MeTheme) {
                     MeSettings.setThemeId(context, t.id)
-                    MeSettings.setThemeMode(context, if (t.dark) "dark" else "light")
                 }
                 ThemeGroup("প্রস্তাবিত থিম", "কম ঝুঁকির, সবচেয়ে ভারসাম্যপূর্ণ ছয়টি", ME_RECOMMENDED_THEMES.mapNotNull { (id, why) -> ME_THEMES.firstOrNull { it.id == id }?.let { it to why } }, selected, ::choose)
                 ME_THEME_GROUPS.forEach { (group, title, note) ->
@@ -160,7 +190,7 @@ fun MeSettingsScreen() {
             links.forEach { link ->
                 SectionCard(onClick = link.onClick) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                             Icon(link.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Spacer(Modifier.width(12.dp))
@@ -197,7 +227,7 @@ private fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, St
 
 @Composable
 private fun ThemeTile(theme: MeTheme, why: String?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(10.dp)
     Column(
         modifier.clip(shape)
             .border(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)

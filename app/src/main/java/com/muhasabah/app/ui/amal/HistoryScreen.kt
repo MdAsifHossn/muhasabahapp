@@ -51,6 +51,7 @@ import com.muhasabah.app.ui.common.app
 import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
 
 /** আগের দিনের আমল — the website's /dashboard/amalnama/history (last 30 days). */
 @Composable
@@ -100,6 +101,7 @@ private fun HistoryContent(data: AmalHistory) {
 private fun TrendCard(days: List<AmalHistoryDay>) {
     val primary = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val pal = palette
     SectionCard {
         Column {
             Text("সম্পন্নতার ধারা", style = MaterialTheme.typography.titleSmall)
@@ -133,9 +135,9 @@ private fun TrendCard(days: List<AmalHistoryDay>) {
                 days.forEachIndexed { i, d ->
                     val x = i * step
                     if (d.percent == null) {
-                        drawCircle(Color(0xFFDC2626).copy(alpha = 0.5f), 2.5.dp.toPx(), Offset(x, h - 1.dp.toPx()))
+                        drawCircle(pal.danger.copy(alpha = 0.5f), 2.5.dp.toPx(), Offset(x, h - 1.dp.toPx()))
                     } else {
-                        drawCircle(percentColor(d.percent), 3.dp.toPx(), Offset(x, h - d.percent / 100f * h))
+                        drawCircle(percentColor(d.percent, pal), 3.dp.toPx(), Offset(x, h - d.percent / 100f * h))
                     }
                 }
             }
@@ -154,7 +156,7 @@ private fun HistoryDayCard(day: AmalHistoryDay, onClick: () -> Unit) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (day.isFriday) AmalGold.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {

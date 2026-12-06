@@ -70,6 +70,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
 
 // ── Labels (same as the website's lib/constants.ts) ──────────────────────
 
@@ -88,13 +89,15 @@ internal val STAFF_WEEKDAY_LABELS = linkedMapOf(
 internal val STAFF_ROLE_LABELS = mapOf("MEMBER" to "সদস্য", "USTADH" to "উস্তাদজি", "ADMIN" to "পুরনো অ্যাডমিন (মাইগ্রেট করুন)")
 internal val STAFF_GENDER_LABELS = mapOf("MALE" to "পুরুষ", "FEMALE" to "নারী", "OTHER" to "অন্যান্য")
 
-internal val StaffGold = Color(0xFFB08A3E)
-internal val StaffFemale = Color(0xFFC2457A)
-internal val StaffSuccess = Color(0xFF15803D)
-internal val StaffWarning = Color(0xFFC27C0E)
-internal val StaffDanger = Color(0xFFC0392B)
-internal val StaffInfo = Color(0xFF2563EB)
+/** Deeper gold that stays readable as text on light cards; the palette's light gold in dark mode. */
+internal val StaffGold: Color @Composable get() = com.muhasabah.app.ui.amal.AmalGold
+internal val StaffFemale: Color @Composable get() = palette.female
+internal val StaffSuccess: Color @Composable get() = palette.success
+internal val StaffWarning: Color @Composable get() = palette.warning
+internal val StaffDanger: Color @Composable get() = palette.danger
+internal val StaffInfo: Color @Composable get() = palette.info
 
+@Composable
 internal fun percentColor(v: Double): Color = when {
     v >= 75 -> StaffSuccess
     v >= 40 -> StaffWarning
@@ -270,14 +273,14 @@ internal fun StaffSearchField(value: String, placeholder: String, onChange: (Str
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier.fillMaxWidth(),
     )
 }
 
 @Composable
 internal fun StaffEmpty(title: String, note: String? = null) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             if (note != null) {
@@ -351,7 +354,7 @@ internal fun StaffCheck(title: String, helper: String?, checked: Boolean, onChan
     Surface(
         onClick = { if (enabled) onChange(!checked) },
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
@@ -373,7 +376,7 @@ internal fun StaffSubmitButton(text: String, busy: Boolean, enabled: Boolean = t
 
 @Composable
 internal fun StaffStatTile(label: String, value: String, note: String?, color: Color, modifier: Modifier = Modifier, progress: Double? = null) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp), modifier = modifier, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = modifier, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(14.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color)

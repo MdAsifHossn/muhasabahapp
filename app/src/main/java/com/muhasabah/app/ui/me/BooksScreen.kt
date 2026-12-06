@@ -82,6 +82,7 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.common.rememberToast
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
 
 /** The website's /dashboard/books — দ্বীনি বই (reading tracker). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,9 +130,9 @@ fun MeBooksScreen() {
 
 @Composable
 private fun statusColors(status: String): Pair<Color, Color> = when (status) {
-    "READING" -> Color(0xFFDBEAFE) to Color(0xFF1E40AF)
+    "READING" -> palette.info.copy(alpha = 0.16f) to palette.info
     "COMPLETED" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-    "PAUSED" -> Color(0xFFFEF3C7) to Color(0xFF92400E)
+    "PAUSED" -> palette.warning.copy(alpha = 0.16f) to palette.warning
     else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -190,7 +191,7 @@ private fun BookCard(book: MeBook, data: MeBooks, onChanged: () -> Unit) {
             }
             // addReadingLog
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).padding(10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

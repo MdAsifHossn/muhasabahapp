@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,37 +64,41 @@ import com.muhasabah.app.ui.common.app
 import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 /** /dashboard/ustad — সদস্যদের আজকের অবস্থা. */
 @Composable
-fun UstadDashboardScreen() {
+fun UstadDashboardScreen(asTab: Boolean = false) {
     val site = app().site
     val nav = nav()
     val loader = rememberLoader("ustad") { parseStaffUstadDashboard(site.staffPage("/dashboard/ustad")) }
+    // Ustadh gets every tool; a member with admin power (website admin patch) only the reviewer ones.
+    val full = com.muhasabah.app.data.AppRole.ustadh || app().auth.cachedUser?.role == "USTADH"
     Scaffold(
         topBar = {
             AppTopBar(
-                title = "উস্তাদ প্যানেল",
+                title = if (full) "উস্তাদ প্যানেল" else "অ্যাডমিন প্যানেল",
                 subtitle = loader.value?.greeting,
-                onBack = nav::back,
+                onBack = if (asTab) null else nav::back,
                 actions = {
                     IconButton(onClick = { nav.openSite("/dashboard/ustad/messages") }) { Icon(Icons.Rounded.Chat, contentDescription = "সদস্যদের বার্তা") }
-                    IconButton(onClick = { nav.openSite("/dashboard/admin") }) { Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "সারসংক্ষেপ") }
+                    if (full) IconButton(onClick = { nav.openSite("/dashboard/admin") }) { Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "সারসংক্ষেপ") }
                 },
             )
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
-            StaffLoad(loader) { UstadBody(it) }
+            StaffLoad(loader) { UstadBody(it, full) }
         }
     }
 }
 
 private enum class BoardFilter { ALL, PENDING, ATTENTION, MALE, FEMALE }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun UstadBody(data: StaffUstadDashboard) {
+private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
     val nav = nav()
     val members = data.members
     val visible = members.filter { !it.hidden }
@@ -107,7 +113,14 @@ private fun UstadBody(data: StaffUstadDashboard) {
     val topStreaks = members.filter { (it.streak?.current ?: 0) > 0 }.sortedByDescending { it.streak?.current ?: 0 }.take(5)
 
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(BoardFilter.ALL) }
+    var filter by rememberSaveable { mutableStateOf(BoardFilter.PENDING) }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var picked by androidx.compose.runtime.remember { mutableStateOf<StaffBoardMember?>(null) }
+    picked?.let { m ->
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { picked = null }) {
+            com.muhasabah.app.ui.dashboard.MemberActions(m, true) { href -> picked = null; nav.openSite(href) }
+        }
+    }
     val filtered = members.filter { m ->
         (query.isBlank() || m.name.lowercase().contains(query.trim().lowercase())) && when (filter) {
             BoardFilter.ALL -> true
@@ -120,31 +133,35 @@ private fun UstadBody(data: StaffUstadDashboard) {
 
     LazyColumn(contentPadding = StaffListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))).padding(18.dp),
-            ) {
+            HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
-                        Text("প্রতিদিনের আমলনামা", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
-                        Text("আজকের জমার অবস্থা", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        if (data.dateLine.isNotBlank()) Text(data.dateLine, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                        Text("প্রতিদিনের আমলনামা", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
+                        Text("আজকের জমার অবস্থা", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (data.dateLine.isNotBlank()) Text(data.dateLine, color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("${bn(submittedToday.size)}/${bn(visible.size)}", color = Color(0xFFEBE6DA), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("আজ জমা দিয়েছেন", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                        Text("${bn(submittedToday.size)}/${bn(visible.size)}", color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text("আজ জমা দিয়েছেন", color = palette.onHeroMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { share },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
-                    color = Color(0xFFEBE6DA),
-                    trackColor = Color.White.copy(alpha = 0.15f),
+                    color = palette.gold,
+                    trackColor = palette.onHero.copy(alpha = 0.15f),
                 )
             }
         }
-        item {
+        stickyHeader(key = "tabs") {
+            androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+                listOf("সদস্যরা", "সারসংক্ষেপ", "টুলস").forEachIndexed { i, label ->
+                    androidx.compose.material3.Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) })
+                }
+            }
+        }
+        if (tab == 1) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StaffStatTile("সদস্য", bn(members.size), "ভাই ${bn(brothers)} • বোন ${bn(sisters)}", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
@@ -156,7 +173,7 @@ private fun UstadBody(data: StaffUstadDashboard) {
                 }
             }
         }
-        item {
+        if (tab == 2) item {
             val actions = listOf(
                 Triple("সদস্যদের আমলনামা", Icons.Rounded.GridView, "/dashboard/amalnama/grid?days=7"),
                 Triple("লিডারবোর্ড", Icons.Rounded.EmojiEvents, "/dashboard/leaderboard"),
@@ -164,11 +181,14 @@ private fun UstadBody(data: StaffUstadDashboard) {
                 Triple("নোটিশ দিন", Icons.Rounded.Campaign, "/dashboard/ustad/notices"),
                 Triple("আমল আইটেম", Icons.AutoMirrored.Rounded.ListAlt, "/dashboard/amal-items"),
                 Triple("সদস্যদের বার্তা", Icons.Rounded.Chat, "/dashboard/ustad/messages"),
+                Triple("অ্যাডমিন বানান", Icons.Rounded.AdminPanelSettings, "app:staff/admins"),
+                Triple("ব্যবহারকারী ও অনুমতি", Icons.Rounded.Groups, "/dashboard/admin/members"),
+                Triple("সাইট সেটিংস", Icons.Rounded.Settings, "/dashboard/admin/settings"),
             )
-            QuickGrid(actions.map { (l, i, h) -> QuickAction(l, i) { nav.openSite(h) } })
+            val reviewerOnly = setOf("/dashboard/amalnama/grid?days=7", "/dashboard/leaderboard", "/dashboard/ustad/reviews", "/dashboard/ustad/messages", "/dashboard/ustad/notices")
+            QuickGrid(actions.filter { full || it.third in reviewerOnly }.map { (l, i, h) -> QuickAction(l, i) { if (h.startsWith("app:")) nav.open(h.removePrefix("app:")) else nav.openSite(h) } })
         }
-        item { Text("সদস্যদের অবস্থা", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
-        if (members.isEmpty()) {
+        if (tab == 0) if (members.isEmpty()) {
             item { StaffEmpty("এখনও কোনো সদস্য নেই", "সদস্যরা নিবন্ধন করলে এখানে দেখা যাবে।") }
         } else {
             item {
@@ -187,9 +207,18 @@ private fun UstadBody(data: StaffUstadDashboard) {
                 }
             }
             if (filtered.isEmpty()) item { StaffEmpty("এই তালিকায় কোনো সদস্য নেই।") }
-            items(filtered, key = { it.id }) { MemberCard(it) }
+            if (filtered.isNotEmpty()) item {
+                SectionCard {
+                    Column {
+                        filtered.forEachIndexed { i, m ->
+                            if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            com.muhasabah.app.ui.dashboard.MemberRow(m) { picked = m }
+                        }
+                    }
+                }
+            }
         }
-        item {
+        if (tab == 1) item {
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +233,7 @@ private fun UstadBody(data: StaffUstadDashboard) {
                             Box(
                                 Modifier.size(28.dp).clip(CircleShape).background(if (i == 0) StaffGold else MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center,
-                            ) { Text(bn(i + 1), color = if (i == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                            ) { Text(bn(i + 1), color = if (i == 0) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
                             Spacer(Modifier.width(10.dp))
                             TextButton(onClick = { nav.openSite("/dashboard/amalnama/grid?member=${m.id}&days=7") }, modifier = Modifier.weight(1f)) {
                                 Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), fontWeight = FontWeight.SemiBold)
@@ -215,7 +244,7 @@ private fun UstadBody(data: StaffUstadDashboard) {
                 }
             }
         }
-        item {
+        if (tab == 1) item {
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,14 +265,14 @@ private fun UstadBody(data: StaffUstadDashboard) {
                 }
             }
         }
-        item {
+        if (tab == 1) item {
             SectionCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("সাম্প্রতিক জমা", fontWeight = FontWeight.Bold)
                     if (data.recent.isEmpty()) Text("এখনও কোনো জমা নেই।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     data.recent.forEach { r ->
                         val female = members.firstOrNull { it.id == r.memberId }?.gender == "FEMALE"
-                        Surface(onClick = { nav.openSite("/dashboard/amalnama/grid?member=${r.memberId}&days=7") }, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                        Surface(onClick = { nav.openSite("/dashboard/amalnama/grid?member=${r.memberId}&days=7") }, color = Color.Transparent, shape = RoundedCornerShape(10.dp)) {
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 StaffAvatar(r.name, female, 36)
                                 Spacer(Modifier.width(10.dp))
@@ -274,7 +303,7 @@ internal fun QuickGrid(actions: List<QuickAction>) {
                     Surface(
                         onClick = a.onClick,
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.weight(1f),
                     ) {
@@ -288,69 +317,6 @@ internal fun QuickGrid(actions: List<QuickAction>) {
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MemberCard(m: StaffBoardMember) {
-    val nav = nav()
-    SectionCard {
-        Column {
-            Row(verticalAlignment = Alignment.Top) {
-                StaffAvatar(m.name, m.gender == "FEMALE", 36)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (m.needsAttention) {
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Rounded.Warning, contentDescription = "মনোযোগ দরকার", tint = StaffWarning, modifier = Modifier.size(15.dp))
-                        }
-                    }
-                    if (m.hidden) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(4.dp))
-                            Text("সদস্য আমলনামা গোপন রেখেছেন", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-                            when (m.todayStatus) {
-                                "submitted" -> StaffPill("আজ জমা • ${pct(m.todayPercent)}", MaterialTheme.colorScheme.primary)
-                                "draft" -> StaffPill("আজ খসড়া", StaffWarning)
-                                else -> StaffPill("আজ এখনও জমা নেই", MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            m.streak?.let { s ->
-                                StaffPill("${bn(s.current)} দিন • সেরা ${bn(s.best)}", if (s.current > 0) StaffGold else MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.LocalFireDepartment)
-                            }
-                            Text("শেষ জমা: ${m.lastSubmitted ?: "কখনো নয়"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                if (!m.hidden && m.weekPercent != null) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(pct(m.weekPercent), color = percentColor(m.weekPercent), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("৭ দিনের গড়", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (!m.hidden) {
-                Row(Modifier.fillMaxWidth().height(22.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-                    m.spark.forEach { v ->
-                        val mod = Modifier.weight(1f).clip(RoundedCornerShape(2.dp))
-                        if (v == null) Box(mod.height(3.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                        else Box(mod.fillMaxHeight(maxOf(12.0, v).toFloat() / 100f).background(percentColor(v)))
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StaffOutlinedAction("রিপোর্ট", Modifier.weight(1f), icon = Icons.Rounded.GridView) { nav.openSite("/dashboard/amalnama/grid?member=${m.id}&days=7") }
-                    StaffOutlinedAction("আমলনামা", Modifier.weight(1f)) { nav.openSite("/dashboard/amalnama?member=${m.id}") }
-                    StaffOutlinedAction("রিভিউ") { nav.openSite("/dashboard/ustad/reviews?member=${m.id}") }
-                }
             }
         }
     }

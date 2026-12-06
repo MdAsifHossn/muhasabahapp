@@ -1,0 +1,15 @@
+diff --git a/src/app/dashboard/(shell)/amalnama/grid/page.tsx b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+index cf06de8..3897a50 100644
+--- a/src/app/dashboard/(shell)/amalnama/grid/page.tsx
++++ b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+@@ -38,8 +38,8 @@ import { loadPrayerStreak } from "@/lib/streaks";
+ 
+ export const metadata = { title: "আমলনামা গ্রিড" };
+ 
+-/** `?days=all` never renders more columns than this (most recent window kept). */
+-const MAX_ALL_DAYS = 120;
++/** `?days=all` never renders more columns than this (most recent window kept): one year. */
++const MAX_ALL_DAYS = 366;
+ 
+ export default async function AmalnamaGridPage({
+   searchParams,

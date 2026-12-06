@@ -68,20 +68,23 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.dashboard.categoryColor
 import com.muhasabah.app.ui.theme.ArabicStyle
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.theme.tuned
 
-/** Stage colours (website STAGE_TONES). */
+/** Stage colours (website STAGE_TONES), tuned for the current mode. */
+@Composable
 private fun stageColor(stage: String): Color = when (stage) {
     "শুরু" -> categoryColor("SALAH")
     "কিয়াম ও কিরাআত" -> categoryColor("QURAN")
-    "রুকু" -> Color(0xFF0284C7)
+    "রুকু" -> Color(0xFF0284C7).tuned() // sky: no palette slot for it
     "কওমা" -> categoryColor("SELF_DISCIPLINE")
     "সিজদা" -> categoryColor("DHIKR")
     "জলসা" -> categoryColor("CHARACTER")
-    "তাশাহহুদ" -> Color(0xFFB45309)
-    "সমাপ্তি" -> Color(0xFF15803D)
+    "তাশাহহুদ" -> palette.warning
+    "সমাপ্তি" -> palette.success
     "সালামের পর" -> categoryColor("SERVICE")
     "বিতর ও বিশেষ" -> categoryColor("READING")
-    else -> Color(0xFF0F5257)
+    else -> MaterialTheme.colorScheme.primary
 }
 
 private fun plainText(d: SalatDua) = "${d.title} (${d.location})\n\n${d.arabic}\n\nঅর্থ: ${d.meaning}\n(সূত্র: ${d.reference})"
@@ -192,7 +195,7 @@ private fun DuaCard(d: SalatDua, onClick: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.size(32.dp).background(tone, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                    Text(bn(d.step), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text(bn(d.step), color = MaterialTheme.colorScheme.surface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

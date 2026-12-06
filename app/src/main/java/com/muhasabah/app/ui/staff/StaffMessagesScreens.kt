@@ -148,7 +148,7 @@ private fun InboxBody(data: StaffInbox) {
             Surface(
                 onClick = { nav.openSite(staffChatPath(t.memberId)) },
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +187,7 @@ private fun InboxBody(data: StaffInbox) {
         if (newMembers.isNotEmpty()) {
             item { Text("নতুন কথোপকথন শুরু করুন", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(newMembers, key = { "new-" + it.id }) { m ->
-                Surface(onClick = { nav.openSite(staffChatPath(m.id)) }, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp)) {
+                Surface(onClick = { nav.openSite(staffChatPath(m.id)) }, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.AddComment, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
@@ -388,7 +388,7 @@ private fun ChatBody(chat: StaffChat) {
                         onValueChange = { if (it.length <= 2000) draft = it },
                         placeholder = { Text("উত্তর লিখুন…") },
                         maxLines = 6,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -428,7 +428,7 @@ private fun Bubble(
             Column(
                 Modifier
                     .widthIn(max = 300.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
                         when {
                             msg.deleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -473,7 +473,7 @@ private fun Bubble(
                         msg.reactions.forEach { r ->
                             Surface(
                                 onClick = { onReact(r.emoji) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = if (r.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
                             ) {
                                 Text(if (r.count > 1) "${r.emoji} ${bn(r.count)}" else r.emoji, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)

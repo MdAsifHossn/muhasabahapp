@@ -390,6 +390,8 @@ data class StaffUser(
     val bookCount: Int = 0,
     val hideAmalnama: Boolean = false,
     val groupCreator: Boolean = false,
+    /** "Admin power" (website patch docs/website-admin): null when the website does not have it yet. */
+    val amalAdmin: Boolean? = null,
 )
 
 data class StaffUsers(val users: List<StaffUser>, val currentUserId: String)
@@ -421,6 +423,10 @@ suspend fun SiteBridge.resetStaffUserPassword(userId: String, password: String):
 
 suspend fun SiteBridge.setStaffGroupCreator(userId: String, allowed: Boolean): String =
     action("setGroupCreator", MEMBERS_PATH, userId, allowed).resultMessage()
+
+/** setAmalAdmin(userId, allowed) — only after the website admin patch is deployed. */
+suspend fun SiteBridge.setStaffAmalAdmin(userId: String, allowed: Boolean): String =
+    action("setAmalAdmin", MEMBERS_PATH, userId, allowed).resultMessage()
 
 suspend fun SiteBridge.deleteStaffUser(userId: String): String =
     action("deleteManagedUser", MEMBERS_PATH, userId).resultMessage()

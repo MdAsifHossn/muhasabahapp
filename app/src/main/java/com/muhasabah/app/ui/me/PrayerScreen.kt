@@ -39,6 +39,8 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
@@ -118,6 +120,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 // ── Website rules (lib/forbidden-times.ts) ───────────────────────────────
 
@@ -224,7 +228,7 @@ fun MePrayerScreen() {
             }
             SectionCard(onClick = { nav.openSite("/prayer/duas") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -293,10 +297,10 @@ private fun Timeline(m: PrayerMinutes, now: Int) {
     val nextStart = upcoming?.start ?: fajr.start
     val inMinutes = if (upcoming != null) upcoming.start - now else 24 * 60 - now + fajr.start
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MeHeroBrush).padding(20.dp)) {
-        Text("পরবর্তী", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
-        Text(nextLabel, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-        Text("${clockBn(nextStart, true)} • ${durationBn(inMinutes)} পর", color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 4.dp))
+    HeroCard(shape = RoundedCornerShape(14.dp)) {
+        Text("পরবর্তী", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
+        Text(nextLabel, color = palette.onHero, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text("${clockBn(nextStart, true)} • ${durationBn(inMinutes)} পর", color = palette.onHero.copy(alpha = 0.85f), modifier = Modifier.padding(top = 4.dp))
     }
 
     SectionCard {
@@ -307,7 +311,7 @@ private fun Timeline(m: PrayerMinutes, now: Int) {
                 val (tileBg, tileFg) = when (row.kind) {
                     Kind.FORBIDDEN -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.error
                     Kind.WAQT -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
-                    Kind.INFO -> Color(0xFFF4E7C3) to Color(0xFF9A6B12)
+                    Kind.INFO -> palette.goldSoft to com.muhasabah.app.ui.amal.AmalGold
                 }
                 val rowBg = when {
                     current && row.kind == Kind.FORBIDDEN -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
@@ -316,10 +320,10 @@ private fun Timeline(m: PrayerMinutes, now: Int) {
                 }
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(rowBg).alpha(if (past && !current) 0.55f else 1f).padding(vertical = 10.dp, horizontal = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(rowBg).alpha(if (past && !current) 0.55f else 1f).padding(vertical = 10.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tileBg), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(tileBg), contentAlignment = Alignment.Center) {
                         Icon(row.icon, null, tint = tileFg, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(12.dp))
@@ -349,7 +353,7 @@ private fun Timeline(m: PrayerMinutes, now: Int) {
 @Composable
 private fun SwitchRow(icon: ImageVector, title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -407,18 +411,61 @@ private fun ReminderCard() {
             SwitchRow(Icons.Rounded.GppMaybe, "নিষিদ্ধ সময়ের রিমাইন্ডার", "সূর্যোদয়, দ্বিপ্রহর ও সূর্যাস্তের নিষিদ্ধ সময় শুরু হলে", settings.forbidden) {
                 MePrayerReminders.update(context, settings.copy(forbidden = it))
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            SwitchRow(Icons.Rounded.Event, "বিশেষ দিন ও রোজা", "সেহরি-ইফতার, আইয়ামে বীজ, সোম-বৃহস্পতি, আরাফা, আশুরা, ঈদ, শবে বরাত, কদর", settings.special) {
+                MePrayerReminders.update(context, settings.copy(special = it))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            SwitchRow(Icons.Rounded.EditNote, "প্রতিদিনের আমলনামা", "রাতে আজকের আমলনামা জমা দেওয়ার কথা মনে করিয়ে দেবে", settings.daily) {
+                MePrayerReminders.update(context, settings.copy(daily = it))
+            }
         }
+        AlertAccess()
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(12.dp),
         ) {
             Icon(Icons.Rounded.Info, null, Modifier.size(16.dp).padding(top = 2.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
             Text(
-                "পুশ চালু থাকলে নোটিশ ও বার্তার খবর ফোনে আসে। নিচের দুটি সুইচ ওয়াক্ত ও নিষিদ্ধ সময়ের রিমাইন্ডার নিয়ন্ত্রণ করে — আপনার বেছে নেওয়া শহরের সময় অনুযায়ী।",
+                "পুশ চালু থাকলে নোটিশ ও বার্তার খবর ফোনে আসে। ওয়াক্ত, নিষিদ্ধ সময়, সেহরি-ইফতার ও বিশেষ দিনের রিমাইন্ডার আপনার বেছে নেওয়া শহরের সময় অনুযায়ী আসে — ফোন লক থাকলে পুরো স্ক্রিনে দেখায়।",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** Android may block exact alarms / full-screen alerts; show a fix-it row for whichever is off. */
+@Composable
+private fun AlertAccess() {
+    val context = LocalContext.current
+    var exact by remember { mutableStateOf(true) }
+    var fullScreen by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        exact = Build.VERSION.SDK_INT < 31 || context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() != false
+        fullScreen = Build.VERSION.SDK_INT < 34 || context.getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() != false
+        onPauseOrDispose { }
+    }
+    if (exact && fullScreen) return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "রিমাইন্ডার ঠিক সময়ে ও পুরো স্ক্রিনে দেখাতে ফোনের একটি অনুমতি দরকার।",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        if (!exact) androidx.compose.material3.FilledTonalButton(onClick = {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("ঠিক সময়ের অ্যালার্মের অনুমতি দিন") }
+        if (!fullScreen && Build.VERSION.SDK_INT >= 34) androidx.compose.material3.FilledTonalButton(onClick = {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("পূর্ণ-স্ক্রিন রিমাইন্ডারের অনুমতি দিন") }
     }
 }
 

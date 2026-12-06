@@ -42,28 +42,37 @@ import com.muhasabah.app.data.site.AmalCellState
 import com.muhasabah.app.data.site.AmalStreak
 import com.muhasabah.app.ui.common.SectionCard
 import com.muhasabah.app.ui.common.bn
+import com.muhasabah.app.ui.common.HeroCard
+import com.muhasabah.app.ui.theme.AppPalette
+import com.muhasabah.app.ui.theme.palette
+import androidx.compose.ui.graphics.lerp
 
-// Status colours close to the website's success / warning / danger / female tokens.
-internal val AmalSuccess = Color(0xFF15803D)
-internal val AmalWarning = Color(0xFFD97706)
-internal val AmalDanger = Color(0xFFDC2626)
-internal val AmalFemale = Color(0xFFDB2777)
-internal val AmalGold = Color(0xFFB08A3E)
+// Status colours (website's success / warning / danger / female tokens), from the theme palette.
+internal val AmalSuccess: Color @Composable get() = palette.success
+internal val AmalWarning: Color @Composable get() = palette.warning
+internal val AmalDanger: Color @Composable get() = palette.danger
+internal val AmalFemale: Color @Composable get() = palette.female
+/** Deeper gold that stays readable as text on light cards; the palette's light gold in dark mode. */
+internal val AmalGold: Color @Composable get() = palette.let { if (it.dark) it.gold else lerp(it.gold, Color.Black, 0.2f) }
 
-/** Website rule: ≥৮০ green, ≥৪০ amber, else red; null = no entry. */
-internal fun percentColor(percent: Int?): Color = when {
-    percent == null -> Color(0xFF94A3B8)
-    percent >= 80 -> AmalSuccess
-    percent >= 40 -> AmalWarning
-    else -> AmalDanger
+/** Website rule: ≥৮০ green, ≥৪০ amber, else red; null = no entry. Usable in draw scopes. */
+internal fun percentColor(percent: Int?, p: AppPalette): Color = when {
+    percent == null -> p.neutral
+    percent >= 80 -> p.success
+    percent >= 40 -> p.warning
+    else -> p.danger
 }
 
+@Composable
+internal fun percentColor(percent: Int?): Color = percentColor(percent, palette)
+
+@Composable
 internal fun cellColor(state: AmalCellState): Color = when (state) {
     AmalCellState.DONE -> AmalSuccess
     AmalCellState.PARTIAL -> AmalWarning
     AmalCellState.MISSED -> AmalDanger
     AmalCellState.EXEMPT -> AmalFemale
-    AmalCellState.NO_ENTRY -> Color(0xFF94A3B8)
+    AmalCellState.NO_ENTRY -> palette.neutral
     AmalCellState.OFF_DAY -> Color.Transparent
 }
 
@@ -80,7 +89,7 @@ internal fun cellLabel(state: AmalCellState): String = when (state) {
 @Composable
 internal fun AmalStatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier, note: String? = null) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
@@ -118,28 +127,27 @@ internal fun AmalRing(percent: Int, color: Color, size: Dp = 84.dp, label: Strin
 /** The website's PrayerStreakCard: five-waqt streak with the last 14 days. */
 @Composable
 internal fun AmalStreakCard(streak: AmalStreak) {
-    val gradient = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))
+    val p = palette
+    val onHero = p.onHero
     val record = streak.current > 0 && streak.current >= streak.best
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(gradient).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    HeroCard(shape = RoundedCornerShape(12.dp), padding = 16.dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                Icon(if (record) Icons.Rounded.WorkspacePremium else Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = Color(0xFFF1E3BC))
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(p.heroGlass), contentAlignment = Alignment.Center) {
+                Icon(if (record) Icons.Rounded.WorkspacePremium else Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = p.gold)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("পাঁচ ওয়াক্তে ${streak.label}", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("পাঁচ ওয়াক্তে ${streak.label}", color = onHero, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("টানা ", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
-                    Surface(color = Color.White.copy(alpha = 0.15f), shape = RoundedCornerShape(6.dp)) {
-                        Text(bn(streak.current), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+                    Text("টানা ", color = onHero.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
+                    Surface(color = p.heroGlass, shape = RoundedCornerShape(6.dp)) {
+                        Text(bn(streak.current), color = onHero, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
                     }
-                    Text(" দিন", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
+                    Text(" দিন", color = onHero.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
-                    Text(" সর্বোচ্চ ${bn(streak.best)}", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = onHero.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
+                    Text(" সর্বোচ্চ ${bn(streak.best)}", color = onHero.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -149,9 +157,9 @@ internal fun AmalStreakCard(streak: AmalStreak) {
                     Box(
                         Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(50)).background(
                             when (mark) {
-                                true -> Color(0xFFE7D7A8)
-                                false -> Color.White.copy(alpha = 0.22f)
-                                null -> Color.White.copy(alpha = 0.08f)
+                                true -> p.gold
+                                false -> onHero.copy(alpha = 0.22f)
+                                null -> onHero.copy(alpha = 0.08f)
                             },
                         ),
                     )
@@ -159,17 +167,18 @@ internal fun AmalStreakCard(streak: AmalStreak) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(streak.motivation, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(streak.motivation, color = onHero.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (streak.todayTotal != null && streak.todayTotal > 0) {
-                Surface(color = Color.White.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                Surface(color = p.heroGlass, shape = RoundedCornerShape(8.dp)) {
                     Text(
                         "আজ ${bn(streak.todayDone ?: 0)}/${bn(streak.todayTotal)} ওয়াক্ত",
-                        color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                        color = onHero, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
         }
+    }
     }
 }
 

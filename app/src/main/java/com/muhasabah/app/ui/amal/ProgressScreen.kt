@@ -51,6 +51,7 @@ import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.dashboard.categoryColor
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
 
 /** আমার উন্নতি — the website's /dashboard/progress (last 30 days). */
 @Composable
@@ -123,6 +124,8 @@ private fun BarChartCard(bars: List<AmalBar>, onDay: (String) -> Unit) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val gridLine = MaterialTheme.colorScheme.outlineVariant
     val primary = MaterialTheme.colorScheme.primary
+    val pal = palette
+    val gold = AmalGold
     SectionCard {
         Column {
             Text("শেষ ১৪ দিন", style = MaterialTheme.typography.titleSmall)
@@ -151,7 +154,7 @@ private fun BarChartCard(bars: List<AmalBar>, onDay: (String) -> Unit) {
                     val pct = bar.percent
                     val h = maxOf(pct ?: 0, 4) / 100f * chartH
                     drawRoundRect(
-                        color = if (pct == null) track else percentColor(pct),
+                        color = if (pct == null) track else percentColor(pct, pal),
                         topLeft = Offset(x, chartBottom - h),
                         size = Size(barW, h),
                         cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -160,7 +163,7 @@ private fun BarChartCard(bars: List<AmalBar>, onDay: (String) -> Unit) {
                         val t = measurer.measure(bn(pct), TextStyle(fontSize = 8.sp, fontWeight = FontWeight.Bold, color = muted))
                         drawText(t, topLeft = Offset(i * slot + (slot - t.size.width) / 2, chartBottom - h - t.size.height - 1.dp.toPx()))
                     }
-                    val l = measurer.measure(bar.weekday, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (bar.isFriday) AmalGold else muted))
+                    val l = measurer.measure(bar.weekday, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (bar.isFriday) gold else muted))
                     drawText(l, topLeft = Offset(i * slot + (slot - l.size.width) / 2, chartBottom + 3.dp.toPx()))
                 }
                 // Baseline.
@@ -202,7 +205,7 @@ private fun MissedCard(data: AmalProgress) {
                 val max = data.topMissed.maxOf { it.second }.coerceAtLeast(1)
                 data.topMissed.forEach { (title, count) ->
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

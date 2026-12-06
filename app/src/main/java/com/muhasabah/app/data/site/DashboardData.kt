@@ -50,6 +50,8 @@ data class DashboardHome(
     val review: String?,
     val reviewer: String?,
     val isStaff: Boolean,
+    /** A member Ustadhji gave admin power (website admin patch): sees the reviewer panel. */
+    val isAmalAdmin: Boolean = false,
 )
 
 private val STAT_LABELS = listOf("টানা জমা", "গড় সম্পন্নতা", "জমা দেওয়া দিন", "সম্পন্ন আমল")
@@ -86,6 +88,7 @@ fun parseDashboardHome(flight: Flight): DashboardHome {
         review = if (noReview) null else reviewTexts.firstOrNull(),
         reviewer = if (noReview) null else reviewTexts.firstOrNull { it.startsWith("—") }?.removePrefix("—")?.trim(),
         isStaff = "উস্তাদ প্যানেল" in t,
+        isAmalAdmin = flight.firstProps("UserMenu")?.bool("amalAdmin") == true || "অ্যাডমিন প্যানেল" in t,
     )
 }
 

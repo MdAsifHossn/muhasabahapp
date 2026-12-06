@@ -31,7 +31,10 @@ class MuhasabahApplication : Application() {
         api = ContentApi(http)
         auth = AuthRepository(http)
         prayerStore = PrayerStore(this)
+        com.muhasabah.app.data.AppRole.load(this)
         PushSetup.createChannel(this)
         com.muhasabah.app.push.PrayerAlarms.schedule(this)
+        // Whole-Quran Alafasy recitation, fetched once in the background on Wi-Fi so it plays offline.
+        com.muhasabah.app.data.quran.QuranDownloads.startDefaultAudioOnce(this)
     }
 }

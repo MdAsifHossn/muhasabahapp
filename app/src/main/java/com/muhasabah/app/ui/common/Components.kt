@@ -62,15 +62,19 @@ fun AppTopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = n
     TopAppBar(
         title = {
             Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
                 if (subtitle != null) {
-                    Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
                 }
             }
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "পিছনে") }
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.padding(start = 6.dp).size(42.dp),
+                    colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "পিছনে") }
             }
         },
         actions = { actions() },
@@ -117,17 +121,7 @@ fun ErrorView(message: String, offline: Boolean, onRetry: () -> Unit, modifier: 
 
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val border = CardDefaults.outlinedCardBorder()
-    if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier.fillMaxWidth(), colors = colors, border = border, shape = MaterialTheme.shapes.large) {
-            Box(Modifier.padding(16.dp)) { content() }
-        }
-    } else {
-        Card(modifier = modifier.fillMaxWidth(), colors = colors, border = border, shape = MaterialTheme.shapes.large) {
-            Box(Modifier.padding(16.dp)) { content() }
-        }
-    }
+    AppCard(modifier.fillMaxWidth(), onClick = onClick) { content() }
 }
 
 val ScreenPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)

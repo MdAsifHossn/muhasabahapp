@@ -50,6 +50,7 @@ import com.muhasabah.app.ui.common.app
 import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
+import com.muhasabah.app.ui.theme.palette
 
 /** সবার অবস্থান — the website's /dashboard/leaderboard (overall score / prayer streak tabs). */
 @Composable
@@ -86,14 +87,20 @@ private fun BoardContent(data: AmalLeaderboard) {
     }
 }
 
-private val MEDALS = listOf(Color(0xFFD9B45A) to Color(0xFF3B2C07), Color(0xFFCBD5E1) to Color(0xFF0F172A), Color(0xFFFDBA74) to Color(0xFF431407))
+/** Gold / silver / bronze medal (background to content), from the theme palette. */
+@Composable
+private fun medals(): List<Pair<Color, Color>> {
+    val p = palette
+    val on = MaterialTheme.colorScheme.onSurface
+    return listOf(p.gold to p.onGold, p.neutral.copy(alpha = 0.35f) to on, p.orange.copy(alpha = 0.35f) to on)
+}
 
 @Composable
 private fun LeaderRow(row: AmalLeader, streakTab: Boolean) {
     val accent = if (streakTab) AmalGold else MaterialTheme.colorScheme.primary
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val medal = MEDALS.getOrNull(row.rank - 1)
+            val medal = medals().getOrNull(row.rank - 1)
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(medal?.first ?: MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,

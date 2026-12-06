@@ -130,11 +130,6 @@ private fun DayContent(grid: AmalGrid, key: String, member: String?, onChanged: 
         // Staff: same edit / delete buttons as the website's grid header.
         if (col.canManage && memberId != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { nav.openSite("/dashboard/amalnama?member=$memberId&date=$key") }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.EditNote, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("সম্পাদনা")
-                }
                 if (col.entryId != null) Button(
                     onClick = { confirmDelete = true },
                     modifier = Modifier.weight(1f),

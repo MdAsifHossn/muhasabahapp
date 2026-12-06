@@ -1,0 +1,397 @@
+diff --git a/src/app/dashboard/(shell)/amalnama/grid/page.tsx b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+index a9c2c06..8db3235 100644
+--- a/src/app/dashboard/(shell)/amalnama/grid/page.tsx
++++ b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+@@ -58,8 +58,8 @@ export default async function AmalnamaGridPage({
+     typeof params.member === "string" && /^[a-f\d]{24}$/i.test(params.member)
+       ? params.member
+       : null;
+-  // A member only ever sees themself; staff may open anyone via ?member=.
+-  const targetId = isReviewer && requestedId ? requestedId : session.user.id;
++  // Everyone may open any member's khata via ?member= (read-only); a hidden one shows the hidden card.
++  const targetId = requestedId ?? session.user.id;
+ 
+   const member = await prisma.user.findUnique({
+     where: { id: targetId },
+@@ -82,15 +82,12 @@ export default async function AmalnamaGridPage({
+ 
+   const isSelf = member.id === session.user.id;
+   const isUstadMember = member.role === Role.USTADH;
+-  const pickerMembers = isReviewer
+-    ? await prisma.user.findMany({
+-        where: { isActive: true, role: Role.MEMBER },
+-        orderBy: { name: "asc" },
+-        select: { id: true, name: true, gender: true },
+-      })
+-    : [];
+-  const blockedOther =
+-    !isReviewer && !!requestedId && requestedId !== session.user.id;
++  const pickerMembers = await prisma.user.findMany({
++    where: { isActive: true, role: Role.MEMBER, ...(isReviewer ? {} : { OR: [{ hideAmalnama: false }, { id: session.user.id }] }) },
++    orderBy: { name: "asc" },
++    select: { id: true, name: true, gender: true },
++  });
++  const blockedOther = false;
+   const hidden = !isSelf && (member.hideAmalnama || isUstadMember);
+ 
+   return (
+@@ -119,11 +116,11 @@ export default async function AmalnamaGridPage({
+         </p>
+       ) : null}
+ 
+-      {isReviewer ? <MemberPicker members={pickerMembers} selectedId={member.id} days={range} /> : null}
++      <MemberPicker members={pickerMembers} selectedId={member.id} days={range} />
+ 
+       <GridRangeChips
+         active={range}
+-        memberId={isReviewer && !isSelf ? member.id : undefined}
++        memberId={!isSelf ? member.id : undefined}
+       />
+ 
+       {hidden ? (
+diff --git a/src/app/dashboard/(shell)/members/page.tsx b/src/app/dashboard/(shell)/members/page.tsx
+new file mode 100644
+index 0000000..6761b84
+--- /dev/null
++++ b/src/app/dashboard/(shell)/members/page.tsx
+@@ -0,0 +1,100 @@
++import { DailyEntryStatus, Role } from "@prisma/client";
++import { addDays } from "date-fns";
++import { UsersRound } from "lucide-react";
++
++import { EmptyState } from "@/components/design/empty-state";
++import { PageHeader } from "@/components/design/page-header";
++import { MemberBoard, type BoardMember } from "@/components/ustad/member-board";
++import { bangladeshDateKey, formatBanglaDate, getBangladeshToday, startOfBangladeshDay } from "@/lib/dates";
++import { requireUser } from "@/lib/permissions";
++import { prisma } from "@/lib/prisma";
++import { loadPrayerStreaks } from "@/lib/streaks";
++
++export const metadata = { title: "সবার আমলনামা" };
++
++const SUBMITTED = [DailyEntryStatus.SUBMITTED, DailyEntryStatus.LOCKED];
++
++/**
++ * সবার আমলনামা — every signed-in member sees everyone's today status, 7-day trend and
++ * streak, and can open their khata read-only. Members who hid their Amalnama stay hidden.
++ */
++export default async function MembersPage() {
++  const session = await requireUser();
++  const today = startOfBangladeshDay(getBangladeshToday());
++
++  const members = await prisma.user.findMany({
++    where: { isActive: true, role: Role.MEMBER },
++    orderBy: { name: "asc" },
++    select: { id: true, name: true, gender: true, hideAmalnama: true, joinedAt: true },
++  });
++
++  const days = Array.from({ length: 7 }, (_, index) => startOfBangladeshDay(addDays(today, index - 6)));
++  const dayKeys = days.map(bangladeshDateKey);
++  const visibleMembers = members.filter((member) => !member.hideAmalnama || member.id === session.user.id);
++  const visibleIds = visibleMembers.map((member) => member.id);
++
++  const [weekEntries, lastSubmitted, streaks] = await Promise.all([
++    prisma.dailyAmalEntry.findMany({
++      where: { userId: { in: visibleIds }, date: { gte: days[0], lte: today } },
++      select: { userId: true, date: true, status: true, completionPercentage: true },
++    }),
++    prisma.dailyAmalEntry.groupBy({
++      by: ["userId"],
++      where: { userId: { in: visibleIds }, status: { in: SUBMITTED } },
++      _max: { date: true },
++    }),
++    loadPrayerStreaks(visibleMembers),
++  ]);
++
++  const lastByUser = new Map(lastSubmitted.map((row) => [row.userId, row._max.date]));
++  const entryMap = new Map(weekEntries.map((entry) => [`${entry.userId}:${bangladeshDateKey(entry.date)}`, entry]));
++  const todayKey = bangladeshDateKey(today);
++  const threeDaysAgo = startOfBangladeshDay(addDays(today, -2));
++  const visibleSet = new Set(visibleIds);
++
++  const board: BoardMember[] = members.map((member) => {
++    if (!visibleSet.has(member.id))
++      return { id: member.id, name: member.name, gender: member.gender, hidden: true, todayStatus: null, todayPercent: null, weekPercent: null, lastSubmitted: null, needsAttention: false, spark: [], streak: null };
++    const joined = startOfBangladeshDay(member.joinedAt);
++    const memberDays = days.filter((day) => day >= joined);
++    const spark = dayKeys.map((key, index) => {
++      const entry = entryMap.get(`${member.id}:${key}`);
++      if (days[index] < joined) return null;
++      return entry && SUBMITTED.includes(entry.status as (typeof SUBMITTED)[number]) ? Math.round(entry.completionPercentage) : null;
++    });
++    const weekPercent = memberDays.length ? Math.round(spark.reduce<number>((sum, value) => sum + (value ?? 0), 0) / memberDays.length) : null;
++    const todayEntry = entryMap.get(`${member.id}:${todayKey}`);
++    const todayStatus = todayEntry ? (SUBMITTED.includes(todayEntry.status as (typeof SUBMITTED)[number]) ? "submitted" : "draft") : "none";
++    const last = lastByUser.get(member.id) ?? null;
++    const inactiveLong = (!last || last < threeDaysAgo) && joined < threeDaysAgo;
++    const streak = streaks.get(member.id);
++    return {
++      id: member.id,
++      name: member.name,
++      gender: member.gender,
++      hidden: false,
++      todayStatus,
++      todayPercent: todayEntry ? Math.round(todayEntry.completionPercentage) : null,
++      weekPercent,
++      lastSubmitted: last ? formatBanglaDate(last) : null,
++      needsAttention: inactiveLong || (weekPercent !== null && memberDays.length >= 3 && weekPercent < 40),
++      spark,
++      streak: streak ? { current: streak.current, best: streak.best, label: streak.label } : null,
++    };
++  });
++
++  return (
++    <div className="space-y-5 sm:space-y-6">
++      <PageHeader
++        eyebrow="সবার আমলনামা"
++        title="সদস্যদের আজকের আমলনামা"
++        description={`${formatBanglaDate(today)} — কে আজ জমা দিয়েছেন, গত ৭ দিনের ধারা ও খাতা। যারা আমলনামা গোপন রেখেছেন তাঁদেরটা দেখা যাবে না।`}
++      />
++      {members.length ? (
++        <MemberBoard members={board} readOnly />
++      ) : (
++        <EmptyState icon={UsersRound} title="এখনও কোনো সদস্য নেই" description="সদস্যরা নিবন্ধন করলে এখানে দেখা যাবে।" />
++      )}
++    </div>
++  );
++}
+diff --git a/src/app/dashboard/(shell)/ustad/messages/page.tsx b/src/app/dashboard/(shell)/ustad/messages/page.tsx
+index e372c18..f61e4fc 100644
+--- a/src/app/dashboard/(shell)/ustad/messages/page.tsx
++++ b/src/app/dashboard/(shell)/ustad/messages/page.tsx
+@@ -9,7 +9,7 @@ import {
+   getThreadMessages,
+   markThreadRead,
+ } from "@/lib/messages";
+-import { requireUstadhOrAdmin } from "@/lib/permissions";
++import { requireReviewer } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ 
+ export const metadata: Metadata = { title: "সদস্যদের বার্তা" };
+@@ -19,22 +19,23 @@ export default async function UstadInboxPage({
+ }: {
+   searchParams: Promise<{ member?: string }>;
+ }) {
+-  const session = await requireUstadhOrAdmin();
++  // Ustadhji, or an আমল-অ্যাডমিন (who may message every other member; own thread stays at /dashboard/messages).
++  const session = await requireReviewer();
+   const params = await searchParams;
+   const selectedId =
+     params.member && /^[a-f\d]{24}$/i.test(params.member)
+       ? params.member
+       : null;
+   const [threads, members] = await Promise.all([
+-    getInboxThreads(),
++    getInboxThreads().then((list) => list.filter((thread) => thread.memberId !== session.user.id)),
+     prisma.user.findMany({
+-      where: { isActive: true, role: "MEMBER" },
++      where: { isActive: true, role: "MEMBER", id: { not: session.user.id } },
+       orderBy: { name: "asc" },
+       select: { id: true, name: true, gender: true },
+     }),
+   ]);
+   const unread = threads.reduce((sum, thread) => sum + thread.unread, 0);
+-  const selectedMember = selectedId
++  const selectedMember = selectedId && selectedId !== session.user.id
+     ? await prisma.user.findUnique({
+         where: { id: selectedId },
+         select: { id: true, name: true, gender: true, isActive: true },
+@@ -42,7 +43,7 @@ export default async function UstadInboxPage({
+     : null;
+   const selectedMessages = selectedMember
+     ? await (async () => {
+-        const viewer = { id: session.user.id, role: session.user.role };
++        const viewer = { id: session.user.id, role: session.user.role, amalAdmin: session.user.amalAdmin };
+         await markThreadRead(selectedMember.id, viewer);
+         return getThreadMessages(selectedMember.id, viewer);
+       })()
+diff --git a/src/components/layout/dashboard-nav.tsx b/src/components/layout/dashboard-nav.tsx
+index d17149c..ea6ae24 100644
+--- a/src/components/layout/dashboard-nav.tsx
++++ b/src/components/layout/dashboard-nav.tsx
+@@ -52,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
+       { label: "হোম", href: "/dashboard", icon: Home },
+       { label: "আজকের আমল", href: "/dashboard/amalnama", icon: ClipboardCheck },
+       { label: "আমলের খাতা (দিনভিত্তিক)", href: "/dashboard/amalnama/grid", icon: LayoutGrid },
++      { label: "সবার আমলনামা", href: "/dashboard/members", icon: UsersRound },
+       { label: "আগের দিনের আমল", href: "/dashboard/amalnama/history", icon: CalendarRange },
+       { label: "আমার উন্নতি", href: "/dashboard/progress", icon: BarChart3 },
+       { label: "নামাজের সময়", href: "/dashboard/prayer", icon: AlarmClock },
+@@ -96,6 +97,7 @@ export const NAV_GROUPS: NavGroup[] = [
+     amalAdminOnly: true,
+     items: [
+       { label: "সদস্যদের আজকের অবস্থা", href: "/dashboard/ustad", icon: UsersRound },
++      { label: "সদস্যদের বার্তা", href: "/dashboard/ustad/messages", icon: Inbox },
+       { label: "মতামত লিখুন", href: "/dashboard/ustad/reviews", icon: MessageCircleHeart },
+     ],
+   },
+diff --git a/src/components/ustad/member-board.tsx b/src/components/ustad/member-board.tsx
+index 58aa15a..56e17c9 100644
+--- a/src/components/ustad/member-board.tsx
++++ b/src/components/ustad/member-board.tsx
+@@ -37,7 +37,7 @@ function percentTone(value: number) {
+   return "text-danger";
+ }
+ 
+-export function MemberBoard({ members }: { members: BoardMember[] }) {
++export function MemberBoard({ members, readOnly = false }: { members: BoardMember[]; readOnly?: boolean }) {
+   const [query, setQuery] = useState("");
+   const [filter, setFilter] = useState<Filter>("all");
+ 
+@@ -143,6 +143,7 @@ export function MemberBoard({ members }: { members: BoardMember[] }) {
+                     >
+                       <LayoutGrid className="size-3.5" /> রিপোর্ট
+                     </Link>
++                    {readOnly ? null : (<>
+                     <Link
+                       href={`/dashboard/amalnama?member=${member.id}`}
+                       className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-hairline-strong text-[11px] font-semibold text-foreground"
+@@ -155,6 +156,7 @@ export function MemberBoard({ members }: { members: BoardMember[] }) {
+                     >
+                       রিভিউ
+                     </Link>
++                    </>)}
+                   </div>
+                 </>
+               ) : null}
+diff --git a/src/lib/actions/messages.ts b/src/lib/actions/messages.ts
+index b982764..341b13f 100644
+--- a/src/lib/actions/messages.ts
++++ b/src/lib/actions/messages.ts
+@@ -7,7 +7,7 @@ import { actionError } from "@/lib/action-error";
+ import { canAccessThread, getMessageDb, getThreadMessages, markThreadRead, type ChatMessage } from "@/lib/messages";
+ import { previewText } from "@/lib/chat-shared";
+ import { notifyNewMessage } from "@/lib/notifications";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { canStaffThread, isAmalAdmin, isStaffRole, requireUser } from "@/lib/permissions";
+ 
+ const prisma = new Proxy({} as ReturnType<typeof getMessageDb>, { get: (_target, key) => Reflect.get(getMessageDb(), key) });
+ const objectId = z.string().regex(/^[a-f\d]{24}$/i);
+@@ -24,9 +24,13 @@ function refresh() {
+   revalidatePath("/dashboard/ustad/messages", "layout");
+ }
+ 
+-/** Resolve whose thread this is: members always write in their own; staff must name the member. */
+-async function resolveThread(viewer: { id: string; role: unknown }, memberId?: string | null) {
+-  if (!isStaffRole(viewer.role)) return viewer.id;
++/**
++ * Resolve whose thread this is: members always write in their own; staff must name the member.
++ * An আমল-অ্যাডমিন writes in their own thread unless they name another member.
++ */
++async function resolveThread(viewer: { id: string; role: unknown; amalAdmin?: boolean | null }, memberId?: string | null) {
++  if (isAmalAdmin(viewer) && (!memberId || memberId === viewer.id)) return viewer.id;
++  if (!isStaffRole(viewer.role) && !isAmalAdmin(viewer)) return viewer.id;
+   const parsed = objectId.safeParse(memberId);
+   if (!parsed.success) throw actionError(400, "সদস্য নির্বাচন সঠিক নয়।");
+   const member = await prisma.user.findUnique({ where: { id: parsed.data }, select: { id: true, isActive: true, role: true } });
+@@ -37,7 +41,7 @@ async function resolveThread(viewer: { id: string; role: unknown }, memberId?: s
+ 
+ export async function sendMessage(input: { memberId?: string | null; body: string; replyToId?: string | null }): Promise<ChatMessage> {
+   const session = await requireUser();
+-  const viewer = { id: session.user.id, role: session.user.role };
++  const viewer = { id: session.user.id, role: session.user.role, amalAdmin: session.user.amalAdmin };
+   const body = parseBody(input.body);
+   const memberId = await resolveThread(viewer, input.memberId);
+   const fromStaff = memberId !== viewer.id;
+@@ -53,7 +57,7 @@ export async function sendMessage(input: { memberId?: string | null; body: strin
+   const created = await prisma.message.create({
+     data: { memberId, senderId: viewer.id, body, replyToId, readByMember: !fromStaff, readByStaff: fromStaff || isStaffRole(viewer.role) },
+   });
+-  await notifyNewMessage({ memberId, senderId: viewer.id, senderName: session.user.name, fromStaff, body });
++  await notifyNewMessage({ memberId, senderId: viewer.id, senderName: session.user.name, fromStaff, fromUstadh: isStaffRole(viewer.role), body });
+   refresh();
+   return {
+     id: created.id,
+@@ -75,7 +79,7 @@ async function requireOwnMessage(id: string, allowAdmin: boolean) {
+   const session = await requireUser();
+   if (!objectId.safeParse(id).success) throw actionError(400, "বার্তা ID সঠিক নয়।");
+   const message = await prisma.message.findUnique({ where: { id }, select: { id: true, senderId: true, memberId: true, deletedAt: true } });
+-  if (!message || !canAccessThread(message.memberId, { id: session.user.id, role: session.user.role })) throw actionError(404, "বার্তাটি পাওয়া যায়নি।");
++  if (!message || !canAccessThread(message.memberId, { id: session.user.id, role: session.user.role, amalAdmin: session.user.amalAdmin })) throw actionError(404, "বার্তাটি পাওয়া যায়নি।");
+   const isAdmin = isStaffRole(session.user.role);
+   if (message.senderId !== session.user.id && !(allowAdmin && isAdmin)) throw actionError(403, "শুধু নিজের বার্তা পরিবর্তন করা যায়।");
+   if (message.deletedAt) throw actionError(400, "বার্তাটি আগেই মুছে ফেলা হয়েছে।");
+@@ -99,8 +103,9 @@ export async function deleteMessage(id: string) {
+ /** Fetch + mark read (used on first load by client components that need fresh data). */
+ export async function loadThread(memberId?: string | null): Promise<ChatMessage[]> {
+   const session = await requireUser();
+-  const viewer = { id: session.user.id, role: session.user.role };
+-  const target = isStaffRole(viewer.role) ? (objectId.safeParse(memberId).success ? memberId! : null) : viewer.id;
++  const viewer = { id: session.user.id, role: session.user.role, amalAdmin: session.user.amalAdmin };
++  const named = objectId.safeParse(memberId).success ? memberId! : null;
++  const target = isStaffRole(viewer.role) ? named : named && canStaffThread(viewer, named) ? named : viewer.id;
+   if (!target || !canAccessThread(target, viewer)) throw actionError(403, "এই কথোপকথন দেখার অনুমতি নেই।");
+   await markThreadRead(target, viewer);
+   return getThreadMessages(target, viewer);
+diff --git a/src/lib/messages.ts b/src/lib/messages.ts
+index ffe8e2b..25c9cc6 100644
+--- a/src/lib/messages.ts
++++ b/src/lib/messages.ts
+@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
+ 
+ import { loadReactions, previewText, type ReactionSummary, type ReplyPreview } from "@/lib/chat-shared";
+ import { maybePurgeOldChat } from "@/lib/chat-retention";
+-import { isStaffRole } from "@/lib/permissions";
++import { canStaffThread, isStaffRole } from "@/lib/permissions";
+ import { prisma as sharedPrisma } from "@/lib/prisma";
+ 
+ /**
+@@ -61,7 +61,7 @@ export type ChatMessage = {
+   reactions: ReactionSummary[];
+ };
+ 
+-export type ChatViewer = { id: string; role: unknown };
++export type ChatViewer = { id: string; role: unknown; amalAdmin?: boolean | null };
+ 
+ const THREAD_LIMIT = 300;
+ 
+@@ -124,7 +124,7 @@ export async function getUnreadCountFor(user: ChatViewer): Promise<number> {
+ 
+ /** Whether the viewer may read / post in this member's thread. */
+ export function canAccessThread(memberId: string, viewer: ChatViewer) {
+-  return isStaffRole(viewer.role) || viewer.id === memberId;
++  return canStaffThread(viewer, memberId) || viewer.id === memberId;
+ }
+ 
+ export type InboxThread = {
+diff --git a/src/lib/notifications.ts b/src/lib/notifications.ts
+index 23072f6..d68ede6 100644
+--- a/src/lib/notifications.ts
++++ b/src/lib/notifications.ts
+@@ -54,13 +54,14 @@ async function activeReviewerIds(exceptId?: string) {
+   return reviewers.map((user) => user.id);
+ }
+ 
+-export async function notifyNewMessage(input: { memberId: string; senderId: string; senderName: string; fromStaff: boolean; body: string }) {
++export async function notifyNewMessage(input: { memberId: string; senderId: string; senderName: string; fromStaff: boolean; fromUstadh?: boolean; body: string }) {
+   try {
+     const draft = { kind: "MESSAGE" as const, body: preview(input.body) };
+     if (input.fromStaff) {
+-      await upsertFor([input.memberId], { ...draft, title: "উস্তাদজির নতুন বার্তা", href: "/dashboard/messages" }, () => `thread:${input.memberId}:staff`);
++      const title = input.fromUstadh === false ? `${input.senderName} (অ্যাডমিন) বার্তা পাঠিয়েছেন` : "উস্তাদজির নতুন বার্তা";
++      await upsertFor([input.memberId], { ...draft, title, href: "/dashboard/messages" }, () => `thread:${input.memberId}:staff`);
+     } else {
+-      const staffIds = await activeStaffIds(input.senderId);
++      const staffIds = await activeReviewerIds(input.senderId);
+       await upsertFor(staffIds, { ...draft, title: `${input.senderName} বার্তা পাঠিয়েছেন`, href: `/dashboard/ustad/messages/${input.memberId}` }, () => `thread:${input.memberId}:member`);
+     }
+   } catch (error) {
+diff --git a/src/lib/permissions.ts b/src/lib/permissions.ts
+index a01d8aa..e53c9aa 100644
+--- a/src/lib/permissions.ts
++++ b/src/lib/permissions.ts
+@@ -71,6 +71,14 @@ export function canReview(user: { role?: unknown; amalAdmin?: boolean | null }):
+   return isStaffRole(user.role) || isAmalAdmin(user);
+ }
+ 
++/**
++ * Message threads: Ustadhji handles every member's thread; an আমল-অ্যাডমিন may read and
++ * write in every OTHER member's thread (their own stays their own, with Ustadhji).
++ */
++export function canStaffThread(viewer: { id: string; role?: unknown; amalAdmin?: boolean | null }, memberId: string): boolean {
++  return isStaffRole(viewer.role) || (isAmalAdmin(viewer) && viewer.id !== memberId);
++}
++
+ export async function requireReviewer() {
+   const session = await requireUser();
+   if (!canReview(session.user)) redirect("/dashboard");

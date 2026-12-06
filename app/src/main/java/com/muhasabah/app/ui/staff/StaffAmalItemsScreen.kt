@@ -150,9 +150,9 @@ private fun AmalItemsBody(data: StaffAmalItems, tab: String, onTab: (String) -> 
                     Triple("ভাইয়েরা আজ যা দেখবেন", data.preview.male, StaffInfo),
                     Triple("বোনেরা আজ যা দেখবেন", data.preview.female, StaffFemale),
                 ).forEach { (label, c, color) ->
-                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Person, contentDescription = null, tint = color)
                             }
                             Spacer(Modifier.width(12.dp))

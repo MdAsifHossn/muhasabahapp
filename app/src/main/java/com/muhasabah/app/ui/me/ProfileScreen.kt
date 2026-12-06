@@ -73,6 +73,8 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.common.rememberToast
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 /** The website's /dashboard/profile — প্রোফাইল ও নিরাপত্তা. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +83,7 @@ fun MeProfileScreen() {
     val site = app().site
     val nav = nav()
     val loader = rememberLoader(Unit) { parseMeProfile(site.page(ME_PROFILE_PATH)) }
-    Scaffold(topBar = { AppTopBar("প্রোফাইল ও নিরাপত্তা", subtitle = "নাম, পাসওয়ার্ড, প্রাইভেসি ও থিম", onBack = nav::back) }) { padding ->
+    Scaffold(topBar = { AppTopBar("প্রোফাইল ও নিরাপত্তা", subtitle = "নাম, ইমেইল ও পাসওয়ার্ড", onBack = nav::back) }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             LoadContent(loader) { profile ->
                 PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.refresh, modifier = Modifier.fillMaxSize()) {
@@ -94,10 +96,6 @@ fun MeProfileScreen() {
                         NameCard(profile, loader.refresh)
                         EmailCard(profile.email, loader.refresh)
                         PasswordCard()
-                        PrivacyCard(profile.hideAmalnama)
-                        MeCard("থিম", Icons.Rounded.Palette, "সাইটের থিম ও হিরো অ্যানিমেশন এখন উস্তাদজি পুরো সাইটের জন্য একসঙ্গে ঠিক করেন।") {
-                            Button(onClick = { nav.open("me/settings") }) { Text("সেটিংস দেখুন") }
-                        }
                         Spacer(Modifier.height(12.dp))
                     }
                 }
@@ -108,21 +106,22 @@ fun MeProfileScreen() {
 
 @Composable
 private fun ProfileHero(p: MeProfile) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MeHeroBrush).padding(20.dp)) {
+    val pal = palette
+    HeroCard(shape = RoundedCornerShape(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp)),
+                Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(pal.heroGlass)
+                    .border(1.dp, pal.onHero.copy(alpha = 0.2f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(p.name.trim().take(1), color = Color(0xFFEBE6DA), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(p.name.trim().take(1), color = pal.gold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.name, color = pal.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                     listOf(p.roleLabel, p.genderLabel).filter { it.isNotBlank() }.forEach {
-                        MeBadge(it, container = Color.White.copy(alpha = 0.12f), content = Color.White)
+                        MeBadge(it, container = pal.heroGlass, content = pal.onHero)
                     }
                 }
             }
@@ -136,9 +135,9 @@ private fun ProfileHero(p: MeProfile) {
 @Composable
 private fun HeroLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-        Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = palette.onHeroMuted, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -336,6 +335,7 @@ private fun PasswordCard() {
     }
 }
 
+@Suppress("unused")
 @Composable
 private fun PrivacyCard(initialHidden: Boolean) {
     val site = app().site
@@ -362,7 +362,7 @@ private fun PrivacyCard(initialHidden: Boolean) {
     }
 
     MeCard("আমলনামা প্রাইভেসি", Icons.Rounded.Shield, "চালু করলে উস্তাদজি আপনার আমলনামা দেখতে বা রিভিউ করতে পারবেন না। নিজের আমলনামা আপনি সবসময় দেখতে ও জমা দিতে পারবেন।") {
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(12.dp)
         Row(
             Modifier.fillMaxWidth().clip(shape)
                 .background(if (hidden) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))

@@ -71,23 +71,25 @@ import com.muhasabah.app.ui.dashboard.categoryColor
 import com.muhasabah.app.ui.theme.ArabicStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.muhasabah.app.ui.theme.palette
 
 /** Colour of each important day (website EVENT_TONES → category colours). */
+@Composable
 private fun eventColor(e: HijriEvent): Color = when (e) {
     HijriEvent.NEWYEAR -> categoryColor("READING")
     HijriEvent.ASHURA -> categoryColor("DHIKR")
     HijriEvent.MIRAJ -> categoryColor("QURAN")
     HijriEvent.BARAT -> categoryColor("SUNNAH")
-    HijriEvent.RAMADAN -> Color(0xFF0F5257)
+    HijriEvent.RAMADAN -> MaterialTheme.colorScheme.primary
     HijriEvent.QADR -> categoryColor("SELF_DISCIPLINE")
     HijriEvent.EID_FITR, HijriEvent.EID_ADHA -> PagesGold
     HijriEvent.ARAFAH -> categoryColor("SERVICE")
     HijriEvent.TASHRIQ -> categoryColor("CHARACTER")
     HijriEvent.BID -> categoryColor("SALAH")
-    HijriEvent.MON_THU -> Color(0xFF64748B)
+    HijriEvent.MON_THU -> palette.neutral
 }
 
-private val JumuahColor = categoryColor("JUMUAH")
+private val JumuahColor: Color @Composable get() = categoryColor("JUMUAH")
 
 private class CalendarData(val year: Int, val months: List<HijriMonth>)
 
@@ -191,7 +193,7 @@ private fun TodayHero(today: java.time.LocalDate, h: com.muhasabah.app.data.site
                 color = PagesGoldSoft,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            Text("${bn(h.d)} ${HijriCalendar.MONTHS_BN[h.m - 1]}", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text("${bn(h.d)} ${HijriCalendar.MONTHS_BN[h.m - 1]}", style = MaterialTheme.typography.headlineMedium, color = palette.onHero)
             Text("${bn(h.y)} হিজরি", style = MaterialTheme.typography.titleMedium, color = PagesHeroMuted)
             Text(
                 "${HijriCalendar.formatGregorian(today)} • ${HijriCalendar.banglaDate(today)} বঙ্গাব্দ",
@@ -202,12 +204,12 @@ private fun TodayHero(today: java.time.LocalDate, h: com.muhasabah.app.data.site
             if (next != null) {
                 Column(
                     Modifier.padding(top = 16.dp).fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.08f), MaterialTheme.shapes.medium)
-                        .border(1.dp, Color.White.copy(alpha = 0.15f), MaterialTheme.shapes.medium)
+                        .background(palette.heroGlass, MaterialTheme.shapes.medium)
+                        .border(1.dp, palette.onHero.copy(alpha = 0.15f), MaterialTheme.shapes.medium)
                         .padding(14.dp),
                 ) {
                     Text("পরবর্তী গুরুত্বপূর্ণ দিন", style = MaterialTheme.typography.labelMedium, color = PagesHeroMuted)
-                    Text(next.event.label, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text(next.event.label, style = MaterialTheme.typography.titleLarge, color = palette.onHero)
                     Text(
                         "${bn(next.h.d)} ${HijriCalendar.MONTHS_BN[next.h.m - 1]} • ${HijriCalendar.formatGregorian(next.date)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -215,8 +217,8 @@ private fun TodayHero(today: java.time.LocalDate, h: com.muhasabah.app.data.site
                     )
                     Text(
                         HijriCalendar.daysLeftLabel(next.daysLeft),
-                        modifier = Modifier.padding(top = 10.dp).background(Color(0xFFF4F1EA), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 4.dp),
-                        color = Color(0xFF0B3B40),
+                        modifier = Modifier.padding(top = 10.dp).background(palette.gold, MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = palette.onGold,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -351,7 +353,7 @@ private fun DayCell(day: HijriDay, isToday: Boolean, large: Boolean, onClick: ()
     }
     val dots = if (isToday) day.events else day.events.filter { it != major }
     Column(
-        Modifier.fillMaxWidth().height(if (large) 68.dp else 50.dp).clip(RoundedCornerShape(12.dp)).background(bg).clickable(onClick = onClick).padding(top = if (large) 8.dp else 4.dp),
+        Modifier.fillMaxWidth().height(if (large) 68.dp else 50.dp).clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClick = onClick).padding(top = if (large) 8.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,
     ) {
@@ -362,7 +364,7 @@ private fun DayCell(day: HijriDay, isToday: Boolean, large: Boolean, onClick: ()
             Text(major.short, color = fg, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(top = 2.dp).height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            dots.take(3).forEach { e -> Box(Modifier.size(5.dp).background(if (isToday) Color.White else eventColor(e), CircleShape)) }
+            dots.take(3).forEach { e -> Box(Modifier.size(5.dp).background(if (isToday) MaterialTheme.colorScheme.onPrimary else eventColor(e), CircleShape)) }
         }
     }
 }
@@ -391,7 +393,7 @@ private fun MonthEvents(days: List<HijriDay>, onSelect: (HijriDay) -> Unit) {
 
 @Composable
 private fun DayBadge(day: Int, color: Color) {
-    Box(Modifier.size(40.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         Text(bn(day), color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -454,7 +456,7 @@ private fun DaySheet(day: HijriDay, onDismiss: () -> Unit) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Rtl) {
                         Text(HijriCalendar.MONTHS_AR[day.h.m - 1], style = ArabicStyle.copy(fontSize = 28.sp, lineHeight = 46.sp), color = PagesGoldSoft)
                     }
-                    Text(HijriCalendar.formatHijri(day.h), style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
+                    Text(HijriCalendar.formatHijri(day.h), style = MaterialTheme.typography.headlineSmall, color = palette.onHero, textAlign = TextAlign.Center)
                     Text("${HijriCalendar.WEEKDAYS_BN[day.weekday]} • ${HijriCalendar.formatGregorian(day.date)}", style = MaterialTheme.typography.bodyMedium, color = PagesHeroMuted)
                     Text("বাংলা: ${HijriCalendar.banglaDate(day.date)}", style = MaterialTheme.typography.bodyMedium, color = PagesHeroMuted)
                 }
@@ -489,10 +491,10 @@ private fun DaySheet(day: HijriDay, onDismiss: () -> Unit) {
                 }
             }
             if (day.events.any { it.night }) {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF2563EB).copy(alpha = 0.1f), MaterialTheme.shapes.medium).padding(14.dp)) {
-                    Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.padding(top = 3.dp).size(16.dp))
+                Row(Modifier.fillMaxWidth().background(palette.info.copy(alpha = 0.1f), MaterialTheme.shapes.medium).padding(14.dp)) {
+                    Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = palette.info, modifier = Modifier.padding(top = 3.dp).size(16.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("ইসলামি দিন মাগরিব থেকে শুরু হয় — এই রাতটি আগের দিনের সন্ধ্যা থেকে শুরু।", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF2563EB))
+                    Text("ইসলামি দিন মাগরিব থেকে শুরু হয় — এই রাতটি আগের দিনের সন্ধ্যা থেকে শুরু।", style = MaterialTheme.typography.bodyMedium, color = palette.info)
                 }
             }
         }

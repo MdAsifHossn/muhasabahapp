@@ -1,6 +1,33 @@
 package com.muhasabah.app.ui.home
 
 import android.Manifest
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.ui.text.style.TextOverflow
+import com.muhasabah.app.data.site.DashboardHome
+import com.muhasabah.app.data.site.parseDashboardHome
+import com.muhasabah.app.ui.common.AppCard
+import com.muhasabah.app.ui.common.HeroButton
+import com.muhasabah.app.ui.common.HeroCard
+import com.muhasabah.app.ui.common.HeroGlass
+import com.muhasabah.app.ui.common.IconBadge
+import com.muhasabah.app.ui.common.QuickTile
+import com.muhasabah.app.ui.common.SectionTitle
+import com.muhasabah.app.ui.common.TileGrid
+import com.muhasabah.app.ui.common.bounceClick
+import com.muhasabah.app.ui.common.softShadow
+import com.muhasabah.app.ui.theme.heroBrush
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.theme.tuned
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -36,6 +63,10 @@ import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -48,6 +79,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +174,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val openWeb = LocalOpenWeb.current
+    val navigator = com.muhasabah.app.ui.common.nav()
 
     var place by remember { mutableStateOf(store.place) }
     var timing by remember { mutableStateOf(store.lastTiming) }
@@ -148,6 +182,19 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var locating by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+
+    // Login + today's amalnama status for the hero (quiet: failures just hide the status).
+    var user by remember { mutableStateOf(application.auth.cachedUser) }
+    var today by remember { mutableStateOf<DashboardHome?>(null) }
+    LaunchedEffect(Unit) {
+        val u = runCatching { application.auth.session() }.getOrNull() ?: application.auth.cachedUser
+        user = u
+        if (u != null) {
+            application.auth.cachedUser = u
+            today = runCatching { parseDashboardHome(application.site.page("/dashboard")) }.getOrNull()
+            today?.let { com.muhasabah.app.data.AppRole.set(context, ustadh = u.role == "USTADH" || it.isStaff, admin = it.isAmalAdmin) }
+        }
+    }
 
     val zone = remember(place) { runCatching { ZoneId.of(place.tz) }.getOrDefault(ZoneId.systemDefault()) }
     var now by remember { mutableStateOf(ZonedDateTime.now(zone)) }
@@ -190,80 +237,193 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
         }
     }
 
+    val nowMinutes = now.hour * 60 + now.minute
+    val p = palette
+    val links = listOf(
+        QuickLink("কুরআন", Icons.AutoMirrored.Rounded.MenuBook, MaterialTheme.colorScheme.primary) { onTab("quran") },
+        QuickLink("হাদীস", Icons.Rounded.AutoStories, p.info.tuned()) { onTab("hadith") },
+        QuickLink("দোয়া", Icons.Rounded.PanTool, p.violet.tuned()) { onTab("dua") },
+        QuickLink("৯৯ নাম", Icons.Rounded.Favorite, p.female.tuned()) { onOpen("names") },
+        QuickLink("ক্যালেন্ডার", Icons.Rounded.CalendarMonth, p.orange.tuned()) { openWeb("/calendar") },
+        QuickLink("সালাতের দোয়া", Icons.Rounded.Mosque, p.success.tuned()) { openWeb("/prayer/duas") },
+        QuickLink("কিতাবখানা", Icons.Rounded.LocalLibrary, p.warning.tuned()) { openWeb("/library") },
+        QuickLink("মাহরাম", Icons.Rounded.People, p.neutral.tuned()) { openWeb("/mahram") },
+        QuickLink("কুরআন অডিও", Icons.Rounded.Headphones, p.info.tuned()) { openWeb("/dashboard/offline") },
+        QuickLink("বুকমার্ক", Icons.Rounded.Bookmarks, p.female.tuned()) { openWeb("/dashboard/hadith/bookmarks") },
+        QuickLink("লিডারবোর্ড", Icons.Rounded.EmojiEvents, p.gold) { if (user != null) openWeb("/dashboard/leaderboard") else onTab("account") },
+        QuickLink("রিমাইন্ডার", Icons.Rounded.NotificationsActive, p.orange.tuned()) { openWeb("/dashboard/prayer") },
+    )
+    var menuOpen by remember { mutableStateOf(false) }
+    user?.let { u ->
+        if (menuOpen) com.muhasabah.app.ui.common.AccountMenuSheet(
+            u,
+            staff = u.role == "USTADH" || today?.isStaff == true,
+            admin = today?.isAmalAdmin == true,
+            onDismiss = { menuOpen = false },
+            onOpen = { path -> menuOpen = false; if (path == "/dashboard") onTab("account") else openWeb(path) },
+            onLogout = {
+                menuOpen = false
+                scope.launch { application.auth.signOut(); application.auth.cachedUser = null; com.muhasabah.app.data.AppRole.clear(context); user = null; today = null }
+            },
+        )
+    }
+
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 } }
+    Column(Modifier.fillMaxSize()) {
+    // Fixed app bar: stays on top while the page scrolls under it.
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Header(user?.name, loggedIn = user != null, onBell = { navigator.open("notifications") }, onProfile = { if (user != null) menuOpen = true else onTab("account") })
+        androidx.compose.material3.HorizontalDivider(color = if (scrolled) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color.Transparent)
+    }
     LazyColumn(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        state = listState,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Header() }
         item {
-            DateCard(now.toLocalDate())
+            HomeHero(
+                today = now.toLocalDate(),
+                timing = timing,
+                nowMinutes = nowMinutes,
+                loggedIn = user != null,
+                status = today,
+                onFill = { openWeb("/dashboard/amalnama") },
+                onKhata = { openWeb("/dashboard/amalnama/grid") },
+                onLogin = { onTab("account") },
+            )
         }
+        item { SectionTitle("পড়ুন ও আমল করুন") }
+        item {
+            TileGrid(links, columns = 4) { link, m -> QuickTile(link.label, link.icon, link.tint, m, link.onClick) }
+        }
+        item { SectionTitle("নামাজের সময়") }
         item {
             PrayerCard(
                 timing = timing,
                 place = place,
-                nowMinutes = now.hour * 60 + now.minute,
+                nowMinutes = nowMinutes,
                 loading = loading || locating,
                 error = error,
                 onLocate = { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                 onRetry = { reload++ },
             )
         }
-        item {
-            Text("পড়ুন ও আমল করুন", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-        }
-        item {
-            val links = listOf(
-                QuickLink("আল-কুরআন", Icons.AutoMirrored.Rounded.MenuBook) { onTab("quran") },
-                QuickLink("হাদীস", Icons.Rounded.AutoStories) { onTab("hadith") },
-                QuickLink("দোয়া ও যিকির", Icons.Rounded.PanTool) { onTab("dua") },
-                QuickLink("আল্লাহর ৯৯ নাম", Icons.Rounded.Favorite) { onOpen("names") },
-                QuickLink("আমলনামা", Icons.Rounded.TaskAlt) { onTab("account") },
-                QuickLink("হিজরি ক্যালেন্ডার", Icons.Rounded.CalendarMonth) { openWeb("/calendar") },
-                QuickLink("নামাজের দু'আ", Icons.AutoMirrored.Rounded.MenuBook) { openWeb("/prayer/duas") },
-                QuickLink("কিতাবখানা", Icons.Rounded.LocalLibrary) { openWeb("/library") },
-                QuickLink("মাহরাম তালিকা", Icons.Rounded.People) { openWeb("/mahram") },
-            )
-            QuickGrid(links)
-        }
+    }
     }
 }
 
 @Composable
-private fun Header() {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Header(name: String?, loggedIn: Boolean, onBell: () -> Unit, onProfile: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.drawable.app_logo),
             contentDescription = null,
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.size(46.dp).softShadow(RoundedCornerShape(10.dp), 6.dp).clip(RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text("মুহাসাবাহ", style = MaterialTheme.typography.titleLarge)
-            Text("হিসাব দিনের আগে নিজের হিসাব নিন", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                name?.trim()?.ifBlank { null } ?: "হিসাব দিনের আগে নিজের হিসাব নিন",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        if (loggedIn) RoundAction(Icons.Rounded.NotificationsNone, "নোটিফিকেশন", onBell)
+        Spacer(Modifier.width(8.dp))
+        RoundAction(if (loggedIn) Icons.Rounded.Person else Icons.AutoMirrored.Rounded.Login, if (loggedIn) "প্রোফাইল" else "লগইন", onProfile)
     }
 }
 
 @Composable
-private fun DateCard(today: LocalDate) {
-    val gradient = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1A7F82)))
-    Box(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(gradient).padding(20.dp),
-    ) {
-        Column {
-            Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "${bn(today.dayOfMonth)} ${GREG_MONTHS[today.monthValue - 1]} ${bn(today.year)}",
-                color = Color.White,
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                "${WEEKDAYS[today.dayOfWeek.value - 1]} · ${hijriText(today)}",
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    AppCard(Modifier.size(44.dp), onClick = onClick, shape = CircleShape, padding = 0.dp, elevation = 4.dp) {
+        Icon(icon, contentDescription = label, modifier = Modifier.align(Alignment.Center).size(22.dp))
+    }
+}
+
+@Composable
+private fun HomeHero(
+    today: LocalDate,
+    timing: PrayerTiming?,
+    nowMinutes: Int,
+    loggedIn: Boolean,
+    status: DashboardHome?,
+    onFill: () -> Unit,
+    onKhata: () -> Unit,
+    onLogin: () -> Unit,
+) {
+    val p = palette
+    HeroCard {
+        Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.onHeroMuted, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${bn(today.dayOfMonth)} ${GREG_MONTHS[today.monthValue - 1]}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(WEEKDAYS[today.dayOfWeek.value - 1] + " · " + bn(today.year), color = p.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                Text(hijriText(today), color = p.gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            if (timing != null) {
+                val (_, next) = currentAndNext(timing.minutes, nowMinutes)
+                val until = ((next.start - nowMinutes) + 1440) % 1440
+                HeroGlass(shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.End) {
+                        Text("পরবর্তী ওয়াক্ত", color = p.onHeroMuted, style = MaterialTheme.typography.labelSmall)
+                        Text("${next.label} ${formatMinutes(next.start)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("${durationText(until)} পর", color = p.gold, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        HeroGlass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val done = status?.todaySubmitted == true
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (done) p.success.copy(alpha = 0.9f) else p.gold),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (done) Color.White else p.onGold, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when {
+                                !loggedIn -> "আজকের আমলনামা"
+                                status == null -> "আজকের আমলনামা"
+                                else -> status.todayTitle
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            when {
+                                !loggedIn -> "লগইন করে প্রতিদিনের হিসাব রাখুন"
+                                status == null -> "প্রতিদিনের আমল পূরণ করুন"
+                                else -> status.stats.firstOrNull()?.let { "${it.label}: ${it.value}" } ?: "প্রতিদিনের আমল পূরণ করুন"
+                            },
+                            color = p.onHeroMuted,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (loggedIn) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeroButton(if (status?.todaySubmitted == true) "দেখুন" else "পূরণ করুন", Icons.Rounded.EditNote, Modifier.weight(1f), onClick = onFill)
+                        HeroButton("খাতা দেখুন", Icons.Rounded.GridView, Modifier.weight(1f), primary = false, onClick = onKhata)
+                    }
+                } else {
+                    HeroButton("লগইন / নিবন্ধন", Icons.AutoMirrored.Rounded.Login, Modifier.fillMaxWidth(), onClick = onLogin)
+                }
+            }
         }
     }
 }
@@ -278,58 +438,66 @@ private fun PrayerCard(
     onLocate: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    SectionCard {
+    val p = palette
+    AppCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("নামাজের সময়", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconBadge(Icons.Rounded.Schedule, MaterialTheme.colorScheme.primary, size = 36.dp, iconSize = 19.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(timing?.district?.takeIf { it.isNotBlank() } ?: place.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("আজকের ওয়াক্ত", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                AssistChip(
-                    onClick = onLocate,
-                    label = { Text(timing?.district?.takeIf { it.isNotBlank() } ?: place.name) },
-                    leadingIcon = { Icon(Icons.Rounded.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = { Icon(Icons.Rounded.MyLocation, contentDescription = "আমার অবস্থান", modifier = Modifier.size(16.dp)) },
-                )
+                Spacer(Modifier.width(6.dp))
+                Row(
+                    Modifier.clip(CircleShape).bounceClick(onClick = onLocate).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("অবস্থান", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
             if (error != null) {
                 Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (timing == null) {
                 if (!loading) {
-                    AssistChip(onClick = onRetry, label = { Text("আবার চেষ্টা করুন") })
+                    Text(
+                        "আবার চেষ্টা করুন",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clip(CircleShape).bounceClick(onClick = onRetry).padding(8.dp),
+                    )
                 }
                 return@Column
             }
             val m = timing.minutes
-            val (current, next) = currentAndNext(m, nowMinutes)
-            val until = ((next.start - nowMinutes) + 1440) % 1440
-            Text(
-                buildString {
-                    append("পরবর্তী ওয়াক্ত: ${next.label} — ${durationText(until)} পর")
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val (current, _) = currentAndNext(m, nowMinutes)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 waqts(m).forEach { w ->
                     val active = current?.key == w.key
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    val shape = RoundedCornerShape(12.dp)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .then(if (active) Modifier.softShadow(shape, 8.dp) else Modifier)
+                            .clip(shape)
+                            .background(if (active) heroBrush else Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerHigh)))
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(w.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                            Text(formatMinutes(w.start), style = MaterialTheme.typography.bodyMedium)
-                        }
+                        val color = if (active) p.onHero else MaterialTheme.colorScheme.onSurface
+                        Text(w.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (active) p.gold else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        Text(formatMinutes(w.start), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1, softWrap = false)
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MiniTime("সেহরি শেষ", formatMinutes(m.sahariEnd, true), Modifier.weight(1f))
-                MiniTime("সূর্যোদয়", formatMinutes(m.sunrise, true), Modifier.weight(1f))
-                MiniTime("ইফতার", formatMinutes(m.iftar, true), Modifier.weight(1f))
+                MiniTime("সেহরি শেষ", formatMinutes(m.sahariEnd, true), Icons.Rounded.DarkMode, Modifier.weight(1f))
+                MiniTime("সূর্যোদয়", formatMinutes(m.sunrise, true), Icons.Rounded.WbTwilight, Modifier.weight(1f))
+                MiniTime("ইফতার", formatMinutes(m.iftar, true), Icons.Rounded.Restaurant, Modifier.weight(1f))
             }
             ForbiddenTimes(m, nowMinutes)
         }
@@ -337,11 +505,16 @@ private fun PrayerCard(
 }
 
 @Composable
-private fun MiniTime(label: String, value: String, modifier: Modifier) {
-    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleSmall)
+private fun MiniTime(label: String, value: String, icon: ImageVector, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = palette.gold, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -350,58 +523,42 @@ private fun MiniTime(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun ForbiddenTimes(m: PrayerMinutes, now: Int) {
     val windows = listOf(
-        Triple("সূর্যোদয়ের সময়", m.sunrise, m.sunrise + 15),
-        Triple("দ্বিপ্রহর (যাওয়াল)", m.dhuhr - 8, m.dhuhr),
-        Triple("সূর্যাস্তের সময়", m.maghrib - 15, m.maghrib),
+        Triple("সূর্যোদয়", m.sunrise, m.sunrise + 15),
+        Triple("যাওয়াল", m.dhuhr - 8, m.dhuhr),
+        Triple("সূর্যাস্ত", m.maghrib - 15, m.maghrib),
     )
     val active = windows.firstOrNull { now >= it.second && now < it.third }
-    val warn = Color(0xFFB4482F)
-    Surface(shape = MaterialTheme.shapes.medium, color = warn.copy(alpha = 0.10f)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = warn, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("নামাজের নিষিদ্ধ সময় (আনুমানিক)", style = MaterialTheme.typography.labelLarge, color = warn)
-            }
-            if (active != null) {
-                Text("এখন নিষিদ্ধ সময় চলছে: ${active.first}", style = MaterialTheme.typography.bodySmall, color = warn, fontWeight = FontWeight.SemiBold)
-            }
+    val warn = palette.danger
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warn.copy(alpha = 0.09f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = warn, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (active != null) "এখন নিষিদ্ধ সময়: ${active.first}" else "নামাজের নিষিদ্ধ সময় (আনুমানিক)",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = warn,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             windows.forEach { (label, start, end) ->
-                Row {
-                    Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text("${formatMinutes(start)} – ${formatMinutes(end)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                val on = active?.first == label
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) warn.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)).padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text("${formatMinutes(start)}–${formatMinutes(end)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }
     }
 }
 
-private data class QuickLink(val label: String, val icon: ImageVector, val onClick: () -> Unit)
-
-@Composable
-private fun QuickGrid(links: List<QuickLink>) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        links.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { link ->
-                    SectionCard(Modifier.weight(1f), onClick = link.onClick) {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(link.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(link.label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
-                        }
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
+private data class QuickLink(val label: String, val icon: ImageVector, val tint: Color, val onClick: () -> Unit)
 
 /** Current coarse location and its place name (Bangla where the geocoder supports it). */
 @SuppressLint("MissingPermission")

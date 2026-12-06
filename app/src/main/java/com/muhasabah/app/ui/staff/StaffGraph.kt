@@ -28,12 +28,10 @@ val staffLinks: List<SiteLink> = listOf(
     SiteLink("/dashboard/admin/settings") { _, _ -> "staff/settings" },
     SiteLink("/dashboard/amal-items") { _, _ -> "staff/amal-items/all" },
     SiteLink("/dashboard/amal-items/(men|women)") { m, _ -> "staff/amal-items/${m.groupValues[1]}" },
-    // Only staff editing a member's day; the member's own form is the dashboard feature's.
+    // Ustadhji / admin don't get a member's fill-in form — a member's day always opens their khata.
     SiteLink("/dashboard/amalnama") { _, uri ->
         val member = uri.getQueryParameter("member")?.takeIf { OBJECT_ID.matches(it) } ?: return@SiteLink null
-        val day = if (uri.getQueryParameter("day") == "yesterday") "yesterday" else "today"
-        val date = uri.getQueryParameter("date")?.takeIf { DATE_KEY.matches(it) } ?: "-"
-        "staff/amalnama/$member/$day/$date"
+        com.muhasabah.app.ui.amal.amalGridRoute("7", member)
     },
 )
 
@@ -46,6 +44,7 @@ fun NavGraphBuilder.staffGraph() {
     composable("staff/notices") { StaffNoticesScreen() }
     composable("staff/admin") { StaffAdminScreen() }
     composable("staff/users") { StaffUsersScreen() }
+    composable("staff/admins") { StaffAdminsScreen() }
     composable("staff/appearance") { StaffAppearanceScreen() }
     composable("staff/settings") { StaffSettingsScreen() }
     composable("staff/amal-items/{tab}") { StaffAmalItemsScreen(it.arguments?.getString("tab") ?: "all") }

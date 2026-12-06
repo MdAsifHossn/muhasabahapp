@@ -75,6 +75,8 @@ import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.dashboard.categoryColor
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.common.HeroCard
 
 /**
  * Staff editing a member's day: /dashboard/amalnama?member=<id>[&day=yesterday][&date=YYYY-MM-DD]
@@ -180,7 +182,7 @@ private fun StaffAmalnamaForm(data: StaffAmalnama, runner: StaffRunner, refresh:
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             data.notices.forEach { msg ->
-                item { Surface(color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(16.dp)) { Text(msg, Modifier.padding(14.dp), color = StaffWarning, style = MaterialTheme.typography.bodyMedium) } }
+                item { Surface(color = StaffWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp)) { Text(msg, Modifier.padding(14.dp), color = StaffWarning, style = MaterialTheme.typography.bodyMedium) } }
             }
             item { Summary(data, percent, score, max, doneCount, dirty) }
             if (data.periodDay != null) item {
@@ -256,18 +258,16 @@ private fun statusLine(data: StaffAmalnama, dirty: Boolean) = when {
 
 @Composable
 private fun Summary(data: StaffAmalnama, percent: Int, score: Double, max: Double, doneCount: Int, dirty: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(96.dp)) {
             CircularProgressIndicator(
                 progress = { percent / 100f }, modifier = Modifier.size(96.dp),
-                color = Color(0xFFEBE6DA), trackColor = Color.White.copy(alpha = 0.15f), strokeWidth = 9.dp,
+                color = palette.gold, trackColor = palette.onHero.copy(alpha = 0.15f), strokeWidth = 9.dp,
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${bn(percent)}%", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("সম্পন্ন", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                Text("${bn(percent)}%", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("সম্পন্ন", color = palette.onHeroMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.width(16.dp))
@@ -278,13 +278,14 @@ private fun Summary(data: StaffAmalnama, percent: Int, score: Double, max: Doubl
                 if (data.status == "LOCKED") add("লক করা")
                 if (data.meta.isExcused) add("ওজরের দিন")
             }
-            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = Color(0xFFF4E7C3), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("পয়েন্ট ${bn(trimNum(score))}/${bn(trimNum(max))}", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            Text(statusLine(data, dirty), color = if (dirty) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = palette.gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = palette.onHero, fontWeight = FontWeight.Bold)
+            Text("পয়েন্ট ${bn(trimNum(score))}/${bn(trimNum(max))}", color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            Text(statusLine(data, dirty), color = if (dirty) palette.gold else palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
         }
+    }
     }
 }
 

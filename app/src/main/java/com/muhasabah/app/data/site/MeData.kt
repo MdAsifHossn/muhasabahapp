@@ -308,14 +308,18 @@ suspend fun meDeleteBook(client: OkHttpClient, data: MeBooks, bookId: String) {
 // ═════════════════════════════════════════════════════════════════════════
 
 /** A website theme (lib/themes.ts): id, name, mode, group and its four swatch colours. */
-data class MeTheme(val id: String, val name: String, val dark: Boolean, val group: String, val bg: Long, val card: Long, val primary: Long, val accent: Long)
+data class MeTheme(
+    val id: String, val name: String, val dark: Boolean, val group: String, val bg: Long, val card: Long, val primary: Long, val accent: Long,
+    /** Optional overrides (themes.ts `fg`, `onPrimary`, `mono`). */
+    val fg: Long? = null, val onPrimary: Long? = null, val mono: Boolean = false,
+)
 
 private fun th(id: String, name: String, mode: String, group: String, bg: Long, card: Long, primary: Long, accent: Long) =
     MeTheme(id, name, mode == "dark", group, bg or 0xFF000000, card or 0xFF000000, primary or 0xFF000000, accent or 0xFF000000)
 
 val ME_THEMES: List<MeTheme> = listOf(
-    th("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "dark", "mono", 0x000000, 0x050505, 0xffffff, 0xbdbdbd),
-    th("mono-light", "হোয়াইট — সম্পূর্ণ সাদা", "light", "mono", 0xffffff, 0xffffff, 0x0a0a0a, 0x4a4a4a),
+    th("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "dark", "mono", 0x000000, 0x050505, 0xffffff, 0xbdbdbd).copy(fg = 0xFFF5F5F5, onPrimary = 0xFF000000, mono = true),
+    th("mono-light", "হোয়াইট — সম্পূর্ণ সাদা", "light", "mono", 0xffffff, 0xffffff, 0x0a0a0a, 0x4a4a4a).copy(fg = 0xFF0A0A0A, onPrimary = 0xFFFFFFFF, mono = true),
     th("noor-dark", "নূর (ডিফল্ট)", "dark", "dark", 0x0a1a1c, 0x102427, 0x5fc4c0, 0xf4f1ea),
     th("midnight-blue", "মধ্যরাতের নীল", "dark", "dark", 0x0b1020, 0x121a30, 0x6ea8ff, 0xf2c96b),
     th("emerald-night", "পান্না রাত", "dark", "dark", 0x07130f, 0x0d1f19, 0x3ddc97, 0xe8c468),
@@ -349,10 +353,10 @@ val ME_THEMES: List<MeTheme> = listOf(
     th("desert-gold", "মরুর সোনা", "dark", "special", 0x1a1408, 0x271d0c, 0xf5c04a, 0xe07b5a),
     th("neon-cyber", "নিয়ন সাইবার", "dark", "special", 0x070712, 0x101024, 0x00e5ff, 0xff2bd6),
     th("oasis", "মরুদ্যান", "light", "special", 0xf2efe0, 0xfffdf2, 0x1b6b4a, 0xd4932a),
-    th("royal-navy", "রয়্যাল নেভি", "dark", "special", 0x060d1f, 0x0d1830, 0xd9b45a, 0x4aa3ff),
+    th("royal-navy", "রয়্যাল নেভি", "dark", "special", 0x060d1f, 0x0d1830, 0xd9b45a, 0x4aa3ff).copy(onPrimary = 0xFF1A1305),
     th("dusk", "গোধূলি", "dark", "special", 0x140c1c, 0x20132b, 0xff8a5c, 0xc77dff),
     th("ice", "বরফ নীল", "light", "special", 0xf0f8ff, 0xffffff, 0x0b5fa5, 0x7b61ff),
-    th("moonlight", "চন্দ্রালোক", "dark", "special", 0x0e1218, 0x171d26, 0xcbd5e1, 0xfcd34d),
+    th("moonlight", "চন্দ্রালোক", "dark", "special", 0x0e1218, 0x171d26, 0xcbd5e1, 0xfcd34d).copy(onPrimary = 0xFF0B1016),
     th("ink-paper", "কাঠ ও কালি", "light", "special", 0xf4f1ea, 0xfffdf8, 0x2b2b2b, 0xb3402a),
     th("lava", "লাভা", "dark", "special", 0x140808, 0x211010, 0xff5a36, 0xffc247),
     th("spring", "বসন্ত", "light", "special", 0xf1faf0, 0xffffff, 0x2e8b3a, 0xe0689b),
@@ -456,7 +460,7 @@ object MeHadithBookmarks {
 //  Prayer reminders (/dashboard/prayer) — device-only, like the website's ReminderSettings
 // ═════════════════════════════════════════════════════════════════════════
 
-data class MeReminderSettings(val waqt: Boolean = true, val forbidden: Boolean = true, val notify: Boolean = true, val pushMessages: Boolean = true)
+data class MeReminderSettings(val waqt: Boolean = true, val forbidden: Boolean = true, val notify: Boolean = true, val pushMessages: Boolean = true, val special: Boolean = true, val daily: Boolean = true)
 
 /** SharedPreferences "prayer_reminders": waqt / forbidden / notify / pushMessages (defaults all true, as on the site). */
 object MePrayerReminders {
@@ -466,7 +470,7 @@ object MePrayerReminders {
     @Synchronized
     fun settings(context: Context): StateFlow<MeReminderSettings> {
         val s = state ?: prefs(context).let {
-            MutableStateFlow(MeReminderSettings(it.getBoolean("waqt", true), it.getBoolean("forbidden", true), it.getBoolean("notify", true), it.getBoolean("pushMessages", true)))
+            MutableStateFlow(MeReminderSettings(it.getBoolean("waqt", true), it.getBoolean("forbidden", true), it.getBoolean("notify", true), it.getBoolean("pushMessages", true), it.getBoolean("special", true), it.getBoolean("daily", true)))
         }.also { state = it }
         return s.asStateFlow()
     }
@@ -477,6 +481,8 @@ object MePrayerReminders {
             .putBoolean("forbidden", value.forbidden)
             .putBoolean("notify", value.notify)
             .putBoolean("pushMessages", value.pushMessages)
+            .putBoolean("special", value.special)
+            .putBoolean("daily", value.daily)
             .apply()
         settings(context)
         state?.value = value
@@ -502,119 +508,4 @@ object MeForbidden {
     const val ZAWAL = 8
     const val SUNSET = 15
     const val NOTE = "সময়গুলো আনুমানিক — সতর্কতার জন্য দুই পাশে কয়েক মিনিট বেশি সময় হাতে রাখুন।"
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-//  Offline Quran (/dashboard/offline)
-// ═════════════════════════════════════════════════════════════════════════
-
-data class MeDownloadState(
-    val total: Int = 0,
-    val completed: Int = 0,
-    val saved: Int = 0,
-    val failed: Int = 0,
-    val failures: List<Int> = emptyList(),
-    val running: Boolean = false,
-)
-
-/**
- * Surahs saved for offline reading as the raw `/api/quran/surah/{n}` JSON in
- * `filesDir/quran/{n}.json` (never evicted, unlike the HTTP cache).
- *
- * Quran reader: `MeQuranOffline.read(context, n) ?: app().api.surah(n)` (or try the network first and
- * fall back to [read] when offline).
- */
-object MeQuranOffline {
-    const val TOTAL = 114
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var job: Job? = null
-    @Volatile private var cancelled = false
-
-    private val _saved = MutableStateFlow<Set<Int>>(emptySet())
-    private val _state = MutableStateFlow<MeDownloadState?>(null)
-    private var loaded = false
-
-    /** Saved surah numbers. */
-    val saved: StateFlow<Set<Int>> = _saved.asStateFlow()
-    /** Current / last batch (null before any). */
-    val state: StateFlow<MeDownloadState?> = _state.asStateFlow()
-
-    fun dir(context: Context) = File(context.applicationContext.filesDir, "quran").apply { mkdirs() }
-    fun file(context: Context, n: Int) = File(dir(context), "$n.json")
-
-    @Synchronized
-    fun refresh(context: Context) {
-        val found = dir(context).listFiles()?.mapNotNull { f -> f.name.removeSuffix(".json").toIntOrNull()?.takeIf { f.length() > 0 } }?.toSet().orEmpty()
-        _saved.value = found
-        loaded = true
-    }
-
-    fun ensureLoaded(context: Context) { if (!loaded) refresh(context) }
-
-    fun isSaved(context: Context, n: Int): Boolean = file(context, n).let { it.exists() && it.length() > 0 }
-
-    /** The saved surah, or null when not downloaded. */
-    suspend fun read(context: Context, n: Int): QuranResponse? = withContext(Dispatchers.IO) {
-        val f = file(context, n)
-        if (!f.exists()) return@withContext null
-        runCatching { AppJson.decodeFromString(QuranResponse.serializer(), f.readText()) }.getOrNull()
-    }
-
-    fun bytesUsed(context: Context): Long = dir(context).listFiles()?.sumOf { it.length() } ?: 0L
-
-    val running: Boolean get() = job?.isActive == true
-
-    /** Downloads [targets] (already-saved ones skipped), 4 at a time; keeps running if the screen closes. */
-    fun download(context: Context, client: OkHttpClient, targets: List<Int>): Boolean {
-        if (running) return false
-        val app = context.applicationContext
-        ensureLoaded(app)
-        val pending = targets.filter { !isSaved(app, it) }
-        if (pending.isEmpty()) return false
-        cancelled = false
-        _state.value = MeDownloadState(total = pending.size, running = true)
-        job = scope.launch {
-            val done = AtomicInteger(0)
-            val ok = AtomicInteger(0)
-            val failures = java.util.Collections.synchronizedList(ArrayList<Int>())
-            val gate = Semaphore(4)
-            val jobs = pending.map { n ->
-                launch {
-                    gate.withPermit {
-                        if (cancelled || !isActive) return@withPermit
-                        val success = runCatching { fetchOne(app, client, n) }.getOrDefault(false)
-                        if (success) ok.incrementAndGet() else failures += n
-                        done.incrementAndGet()
-                        if (success) _saved.value = _saved.value + n
-                        _state.value = MeDownloadState(pending.size, done.get(), ok.get(), failures.size, failures.toList().sorted(), true)
-                    }
-                }
-            }
-            jobs.forEach { it.join() }
-            _state.value = MeDownloadState(pending.size, done.get(), ok.get(), failures.size, failures.toList().sorted(), false)
-            refresh(app)
-        }
-        return true
-    }
-
-    fun cancel() { cancelled = true }
-
-    private fun fetchOne(context: Context, client: OkHttpClient, n: Int): Boolean {
-        val request = Request.Builder().url("$SITE/api/quran/surah/$n").cacheControl(CacheControl.FORCE_NETWORK).build()
-        val text = client.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else return false }
-        // Only keep a payload the reader can actually parse.
-        val parsed = runCatching { AppJson.decodeFromString(QuranResponse.serializer(), text) }.getOrNull() ?: return false
-        if (parsed.ayahs.isEmpty()) return false
-        val target = file(context, n)
-        val tmp = File(target.parentFile, "$n.json.tmp")
-        tmp.writeText(text)
-        return tmp.renameTo(target) || run { target.writeText(text); tmp.delete(); true }
-    }
-
-    fun clear(context: Context) {
-        if (running) return
-        dir(context).listFiles()?.forEach { it.delete() }
-        _state.value = null
-        refresh(context)
-    }
 }

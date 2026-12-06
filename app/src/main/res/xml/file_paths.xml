@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app shares with other apps (printed amalnama PDFs). -->
+<paths>
+    <cache-path name="print" path="print/" />
+    <!-- Downloaded app updates handed to the package installer. -->
+    <cache-path name="update" path="update/" />
+</paths>

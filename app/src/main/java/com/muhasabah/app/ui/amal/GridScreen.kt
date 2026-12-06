@@ -25,6 +25,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -60,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,6 +78,7 @@ import com.muhasabah.app.data.site.AmalComment
 import com.muhasabah.app.data.site.AmalGrid
 import com.muhasabah.app.data.site.AmalGridCell
 import com.muhasabah.app.data.site.AmalGridColumn
+import com.muhasabah.app.data.site.AmalGridRow
 import com.muhasabah.app.data.site.amalAddComment
 import com.muhasabah.app.data.site.amalDeleteComment
 import com.muhasabah.app.data.site.amalGridPath
@@ -94,8 +101,14 @@ fun AmalGridScreen(initialDays: String, initialMember: String?) {
     var days by rememberSaveable { mutableStateOf(initialDays) }
     var member by rememberSaveable { mutableStateOf(initialMember) }
     var table by rememberSaveable { mutableStateOf(true) }
-    val loader = rememberLoader(days to member) { parseAmalGrid(site.page(amalGridPath(days, member))) }
-    val rangeLabel = AMAL_GRID_RANGES.firstOrNull { it.first == days }?.second ?: "৭ দিন"
+    var month by rememberSaveable { mutableStateOf<String?>(null) }
+    val loader = rememberLoader(days to member) { parseAmalGrid(site.page(amalGridPath(if (days == MONTH) "all" else days, member))) }
+    val full = loader.value
+    val months = remember(full) { full?.months().orEmpty() }
+    val activeMonth = if (days == MONTH) month?.takeIf { it in months } ?: months.lastOrNull() else null
+    val shown = remember(full, days, activeMonth) { full?.view(if (days == MONTH) activeMonth else null) }
+    val rangeLabel = if (days == MONTH) bn(activeMonth ?: "মাস") else AMAL_GRID_RANGES.firstOrNull { it.first == days }?.second ?: "৭ দিন"
+    var printing by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             AppTopBar(
@@ -103,6 +116,9 @@ fun AmalGridScreen(initialDays: String, initialMember: String?) {
                 subtitle = "আমলনামা রিপোর্ট • $rangeLabel",
                 onBack = nav::back,
                 actions = {
+                    if (shown != null && shown.message == null && shown.columns.isNotEmpty()) IconButton(onClick = { printing = true }) {
+                        Icon(Icons.Rounded.Print, contentDescription = "প্রিন্ট / PDF")
+                    }
                     IconButton(onClick = { table = !table }) {
                         Icon(if (table) Icons.Rounded.ViewAgenda else Icons.Rounded.TableChart, contentDescription = if (table) "দিনভিত্তিক কার্ড" else "খাতা (টেবিল)")
                     }
@@ -113,10 +129,58 @@ fun AmalGridScreen(initialDays: String, initialMember: String?) {
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 RangeChips(days) { days = it }
-                LoadContent(loader) { grid ->
-                    GridContent(grid, table, onMember = { member = it }, onChanged = loader.refresh)
+                LoadContent(loader) { _ ->
+                    if (days == MONTH) MonthChips(months, activeMonth) { month = it }
+                    shown?.let { GridContent(it, table, onMember = { m -> member = m }, onChanged = loader.refresh) }
                 }
             }
+        }
+    }
+    if (printing && shown != null) PrintSheet(shown, rangeLabel) { printing = false }
+}
+
+/** প্রিন্ট / PDF: the khata exactly as shown (range or month) on A4 — a month fits on one page. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PrintSheet(grid: AmalGrid, rangeLabel: String, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toast = rememberToast()
+    var busy by remember { mutableStateOf(false) }
+    fun make(then: (java.io.File) -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AmalPrint.build(context, grid, rangeLabel) }
+                then(file)
+                onDismiss()
+            } catch (e: Exception) {
+                toast("PDF তৈরি করা যায়নি।")
+            } finally { busy = false }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("আমলনামা প্রিন্ট / PDF", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "${grid.memberName} • $rangeLabel • ${bn(grid.columns.size)} দিন" +
+                    if (grid.columns.size > 31) " (প্রতি পৃষ্ঠায় ৩১ দিন)" else " (এক পৃষ্ঠায়)",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("অন্য সময়ের জন্য উপরে ৭ দিন / ৩০ দিন / মাস বেছে নিন।", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { make { AmalPrint.print(context, it, "আমলনামা ${grid.memberName}") } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Print, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("প্রিন্ট বা PDF সেভ")
+            }
+            androidx.compose.material3.OutlinedButton(onClick = { make { AmalPrint.share(context, it) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Share, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("PDF শেয়ার করুন")
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }
@@ -127,10 +191,72 @@ private fun RangeChips(active: String, onPick: (String) -> Unit) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AMAL_GRID_RANGES.forEach { (key, label) ->
+        (AMAL_GRID_RANGES + (MONTH to "মাস অনুযায়ী")).forEach { (key, label) ->
             FilterChip(selected = key == active, onClick = { onPick(key) }, label = { Text(label) })
         }
     }
+}
+
+private const val MONTH = "month"
+
+/** "ডিসেম্বর ২০২৬" for a column (its full label is "<day> <month> <year> …"). */
+private fun AmalGridColumn.monthLabel(): String = fullLabel.split(' ').let { w -> listOfNotNull(w.getOrNull(1), w.getOrNull(2)).joinToString(" ") }
+
+private fun AmalGrid.months(): List<String> = columns.map { it.monthLabel() }.filter { it.isNotBlank() }.distinct()
+
+@Composable
+private fun MonthChips(months: List<String>, active: String?, onPick: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        months.forEach { m ->
+            FilterChip(
+                selected = m == active,
+                onClick = { onPick(m) },
+                label = { Text(bn(m)) },
+                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            )
+        }
+    }
+}
+
+/** Kind of amal row, for ordering: daily first, then Friday-only, then ones that fall on particular dates. */
+private enum class RowKind { DAILY, FRIDAY, DATED }
+
+private fun AmalGrid.rowKind(row: AmalGridRow): RowKind {
+    val active = row.cells.indices.filter { row.cells[it].state != AmalCellState.OFF_DAY }
+    if (columns.size < 2 || active.size == columns.size) return RowKind.DAILY
+    if (active.isNotEmpty() && active.all { columns.getOrNull(it)?.isFriday == true }) return RowKind.FRIDAY
+    return if (active.size * 2 < columns.size) RowKind.DATED else RowKind.DAILY
+}
+
+/** Takbir-e-ula / awwal-waqt rows (one per waqt) get their own tint in the table. */
+private fun AmalGridRow.isTakbir() = "তাকবীর" in title || "উলা" in title || "আউয়াল" in title
+
+/**
+ * The grid as shown: columns limited to [month] (null = all), Friday / date-specific amal moved to the
+ * bottom, per-row miss counts and the top-3 most-missed list recomputed for the visible days.
+ */
+private fun AmalGrid.view(month: String?): AmalGrid {
+    val keep = columns.indices.filter { month == null || columns[it].monthLabel() == month }
+    val cols = keep.map { columns[it] }
+    val rows = rows.map { row ->
+        val cells = keep.map { row.cells.getOrElse(it) { AmalGridCell(AmalCellState.OFF_DAY, "", null) } }
+        row.copy(
+            cells = cells,
+            missedCount = cells.count { it.state == AmalCellState.MISSED },
+            anyDone = cells.any { it.state == AmalCellState.DONE || it.state == AmalCellState.PARTIAL },
+        )
+    }
+    val g = copy(columns = cols, rows = rows)
+    val sorted = rows.withIndex().sortedWith(compareBy({ g.rowKind(it.value).ordinal }, { it.index })).map { it.value }
+    val pct = cols.mapNotNull { it.percent }
+    return g.copy(
+        rows = sorted,
+        totalPercent = if (month == null || pct.isEmpty()) totalPercent else bn(pct.sum() / pct.size) + "%",
+        topMissed = rows.filter { it.missedCount > 0 }.sortedByDescending { it.missedCount }.take(3).map { it.title to bn(it.missedCount) + " বার" },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -140,17 +266,17 @@ private fun GridContent(grid: AmalGrid, table: Boolean, onMember: (String) -> Un
     // Another member's grid (staff) opens that member's day detail; own grid opens own days.
     val otherMember = if (grid.isSelf) null else grid.memberId
     val openDay = rememberAmalDayOpener(otherMember)
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AmalIntro("কাগজের আমলনামার মতো — প্রতিটি দিনে কোন আমল হয়েছে, কোনটি মিস হয়েছে একনজরে।")
+    val side = Modifier.padding(horizontal = 16.dp)
+    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (grid.badges.isNotEmpty()) item {
+            Column(side, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (grid.badges.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     grid.badges.forEach { AmalBadge(it, if (it.contains("উস্তাদ")) AmalGold else if (it == "নারী") AmalFemale else MaterialTheme.colorScheme.primary) }
                 }
             }
         }
         if (grid.warning != null) item {
-            Surface(color = AmalWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(16.dp)) {
+            Surface(side, color = AmalWarning.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.padding(12.dp)) {
                     Icon(Icons.Rounded.GppMaybe, contentDescription = null, tint = AmalWarning, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -158,36 +284,29 @@ private fun GridContent(grid: AmalGrid, table: Boolean, onMember: (String) -> Un
                 }
             }
         }
-        if (grid.members.isNotEmpty()) item { MemberPicker(grid, onMember) }
+        if (grid.members.isNotEmpty()) item { Box(side) { MemberPicker(grid, onMember) } }
         if (grid.message != null) {
-            item { AmalEmpty(grid.message.substringBefore('\n'), grid.message.substringAfter('\n', "").ifBlank { null }) }
+            item { Box(side) { AmalEmpty(grid.message.substringBefore('\n'), grid.message.substringAfter('\n', "").ifBlank { null }) } }
             return@LazyColumn
         }
-        grid.streak?.let { s -> item { AmalStreakCard(s) } }
-        item { SummaryCard(grid) }
-        item { Legend() }
+        item { Box(side) { SummaryCard(grid) } }
+        item { Box(side) { Legend() } }
         if (grid.columns.isEmpty()) {
-            item { AmalEmpty("এই সময়ে কোনো দিন নেই", null) }
+            item { Box(side) { AmalEmpty("এই সময়ে কোনো দিন নেই", null) } }
         } else if (table) {
             item { GridTable(grid, openDay) }
         } else {
-            items(grid.columns.indices.reversed().toList(), key = { grid.columns[it].key }) { i -> DayCard(grid, i) { openDay(grid.columns[i].key) } }
+            items(grid.columns.indices.reversed().toList(), key = { grid.columns[it].key }) { i -> Box(side) { DayCard(grid, i) { openDay(grid.columns[i].key) } } }
         }
         grid.truncatedNote?.let { note ->
-            item { Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+            item { Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = side.fillMaxWidth()) }
         }
-        if (grid.showComments) item { CommentsSection(grid, onChanged) }
+        if (grid.showComments) item { Box(side) { CommentsSection(grid, onChanged) } }
         if (grid.isSelf) item {
-            Button(onClick = { nav.openSite("/dashboard/amalnama") }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { nav.openSite("/dashboard/amalnama") }, modifier = side.fillMaxWidth()) {
                 Icon(Icons.Rounded.EditNote, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("আজকের আমলনামা")
-            }
-        } else if (grid.memberId != null && grid.columns.any { it.canManage }) item {
-            Button(onClick = { nav.openSite("/dashboard/amalnama?member=${grid.memberId}") }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.EditNote, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("আজকের আমল সম্পাদনা")
             }
         }
     }
@@ -219,40 +338,18 @@ private fun MemberPicker(grid: AmalGrid, onPick: (String) -> Unit) {
 @Composable
 private fun SummaryCard(grid: AmalGrid) {
     SectionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("সারসংক্ষেপ", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(grid.windowLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("সবচেয়ে বেশি মিস", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("সম্পন্নতা " + grid.totalPercent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            grid.stats.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { s ->
-                        val color = when (s.label) {
-                            "মিস আমল" -> AmalDanger
-                            "এন্ট্রি দেওয়া দিন" -> AmalGold
-                            "এন্ট্রি নেই" -> MaterialTheme.colorScheme.onSurfaceVariant
-                            "শরয়ী ওজরের দিন" -> AmalFemale
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        AmalStatBox(s.label, s.value, color, Modifier.weight(1f), s.note)
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("সবচেয়ে বেশি মিস", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (grid.topMissed.isEmpty()) {
-                    Text("এই সময়ে কোনো আমল মিস হয়নি। আলহামদুলিল্লাহ!", color = AmalSuccess, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                } else grid.topMissed.forEach { (title, count) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        AmalBadge(count, AmalDanger)
-                    }
+            if (grid.topMissed.isEmpty()) {
+                Text("এই সময়ে কোনো আমল মিস হয়নি। আলহামদুলিল্লাহ!", color = AmalSuccess, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            } else grid.topMissed.forEachIndexed { i, (title, count) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(bn(i + 1) + ".", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(22.dp))
+                    Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AmalBadge(count, AmalDanger)
                 }
             }
         }
@@ -284,7 +381,7 @@ private fun Legend() {
 private fun cellBackground(state: AmalCellState): Color =
     if (state == AmalCellState.OFF_DAY) MaterialTheme.colorScheme.surface else cellColor(state).copy(alpha = 0.14f)
 
-private val NAME_W = 118.dp
+private val NAME_W = 132.dp
 private val DAY_W = 46.dp
 private val HEAD_H = 58.dp
 private val ROW_H = 52.dp
@@ -295,7 +392,8 @@ private val FOOT_H = 36.dp
 private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val rowState = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, grid.columns.size - 4))
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, line)) {
+    val takbirTint = MaterialTheme.colorScheme.tertiary
+    Surface(shape = androidx.compose.ui.graphics.RectangleShape, color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, line)) {
         Row {
             Column(Modifier.width(NAME_W)) {
                 Box(Modifier.fillMaxWidth().height(HEAD_H).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
@@ -305,11 +403,16 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                     }
                 }
                 grid.rows.forEach { row ->
+                    val takbir = row.isTakbir()
                     Column(
-                        Modifier.fillMaxWidth().height(ROW_H).border(0.25.dp, line).padding(horizontal = 8.dp),
+                        Modifier.fillMaxWidth().height(ROW_H)
+                            .background(if (takbir) takbirTint.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .border(0.25.dp, line)
+                            .then(if (takbir) Modifier.drawLeftBar(takbirTint) else Modifier)
+                            .padding(horizontal = 8.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (row.note.isNotBlank()) Text(row.note, fontSize = 9.sp, lineHeight = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -347,6 +450,9 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
         }
     }
 }
+
+/** A 3 dp accent bar on the left edge of a row label. */
+private fun Modifier.drawLeftBar(color: androidx.compose.ui.graphics.Color) = drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
 
 @Composable
 private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridCell?>, onClick: () -> Unit) {
@@ -410,7 +516,7 @@ private fun DayCard(grid: AmalGrid, index: Int, onClick: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(
+                    Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(
                         when {
                             col.isPeriodDay -> AmalFemale.copy(alpha = 0.14f)
                             col.isToday -> AmalGold.copy(alpha = 0.2f)
@@ -472,7 +578,7 @@ private fun CommentsSection(grid: AmalGrid, onChanged: () -> Unit) {
             }
             if (grid.comments.isEmpty()) Text("এখনো কোনো মন্তব্য নেই।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             grid.comments.forEach { c ->
-                Surface(color = AmalGold.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp)) {
+                Surface(color = AmalGold.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(c.text, style = MaterialTheme.typography.bodyMedium)

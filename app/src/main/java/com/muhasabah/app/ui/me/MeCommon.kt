@@ -29,7 +29,6 @@ import com.muhasabah.app.data.ApiException
 import com.muhasabah.app.data.site.LoggedOutException
 import com.muhasabah.app.ui.common.SectionCard
 
-internal val MeHeroBrush = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF1B7A80)))
 
 /** Website toast text for a failed action. */
 internal fun Throwable.meMessage(fallback: String): String = when (this) {
@@ -90,7 +89,7 @@ internal fun MeBadge(text: String, container: Color = MaterialTheme.colorScheme.
 internal fun MeAlert(text: String) {
     Text(
         text,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
         color = MaterialTheme.colorScheme.onErrorContainer,
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Medium,
@@ -104,7 +103,7 @@ internal fun MeEmpty(icon: ImageVector, title: String, description: String, acti
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(32.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

@@ -1,0 +1,840 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 17bd604..2f62f1f 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -106,6 +106,10 @@ model User {
+   hideAmalnama  Boolean  @default(false)
+   /// Ustadhji can let a member create groups and add people to them (null / false = cannot).
+   groupCreator  Boolean? @default(false)
++  /// Ustadhji can make a member an "admin" (null / false = no): still a MEMBER who fills their own
++  /// Amalnama, but may also see every member's Amalnama (hideAmalnama is respected), write reviews /
++  /// comments, and is notified when a member submits. No system powers (users, items, notices, settings).
++  amalAdmin     Boolean? @default(false)
+   joinedAt      DateTime @default(now())
+   createdAt     DateTime @default(now())
+   updatedAt     DateTime @updatedAt
+diff --git a/src/app/dashboard/(shell)/admin/members/page.tsx b/src/app/dashboard/(shell)/admin/members/page.tsx
+index be3d168..e98faf4 100644
+--- a/src/app/dashboard/(shell)/admin/members/page.tsx
++++ b/src/app/dashboard/(shell)/admin/members/page.tsx
+@@ -9,7 +9,7 @@ export default async function MembersPage() {
+   const session = await requireAdmin();
+   const users = await prisma.user.findMany({
+     orderBy: [{ role: "asc" }, { createdAt: "desc" }],
+-    select: { id: true, name: true, email: true, role: true, gender: true, isActive: true, hideAmalnama: true, groupCreator: true, joinedAt: true, _count: { select: { dailyEntries: true, books: true } } },
++    select: { id: true, name: true, email: true, role: true, gender: true, isActive: true, hideAmalnama: true, groupCreator: true, amalAdmin: true, joinedAt: true, _count: { select: { dailyEntries: true, books: true } } },
+   });
+ 
+   const managedUsers: ManagedUser[] = users.map((user) => ({
+@@ -25,6 +25,7 @@ export default async function MembersPage() {
+     bookCount: user._count.books,
+     hideAmalnama: user.hideAmalnama,
+     groupCreator: user.groupCreator === true,
++    amalAdmin: user.amalAdmin === true,
+   }));
+ 
+   return (
+diff --git a/src/app/dashboard/(shell)/amalnama/grid/page.tsx b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+index 7e566f8..139eba2 100644
+--- a/src/app/dashboard/(shell)/amalnama/grid/page.tsx
++++ b/src/app/dashboard/(shell)/amalnama/grid/page.tsx
+@@ -32,7 +32,7 @@ import {
+   getBangladeshToday,
+   startOfBangladeshDay,
+ } from "@/lib/dates";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { canReview, isStaffRole, requireUser } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ import { loadPrayerStreak } from "@/lib/streaks";
+ 
+@@ -48,6 +48,8 @@ export default async function AmalnamaGridPage({
+ }) {
+   const session = await requireUser();
+   const isSupervisor = isStaffRole(session.user.role);
++  // Ustadhji or an আমল-অ্যাডমিন: may open anyone's grid and comment (only Ustadhji edits / deletes days).
++  const isReviewer = canReview(session.user);
+   const params = await searchParams;
+   const range = parseGridDays(params.days);
+   const rangeLabel =
+@@ -57,7 +59,7 @@ export default async function AmalnamaGridPage({
+       ? params.member
+       : null;
+   // A member only ever sees themself; staff may open anyone via ?member=.
+-  const targetId = isSupervisor && requestedId ? requestedId : session.user.id;
++  const targetId = isReviewer && requestedId ? requestedId : session.user.id;
+ 
+   const member = await prisma.user.findUnique({
+     where: { id: targetId },
+@@ -80,7 +82,7 @@ export default async function AmalnamaGridPage({
+ 
+   const isSelf = member.id === session.user.id;
+   const isUstadMember = member.role === Role.USTADH;
+-  const pickerMembers = isSupervisor
++  const pickerMembers = isReviewer
+     ? await prisma.user.findMany({
+         where: { isActive: true, role: Role.MEMBER },
+         orderBy: { name: "asc" },
+@@ -88,7 +90,7 @@ export default async function AmalnamaGridPage({
+       })
+     : [];
+   const blockedOther =
+-    !isSupervisor && !!requestedId && requestedId !== session.user.id;
++    !isReviewer && !!requestedId && requestedId !== session.user.id;
+   const hidden = !isSelf && (member.hideAmalnama || isUstadMember);
+ 
+   return (
+@@ -117,11 +119,11 @@ export default async function AmalnamaGridPage({
+         </p>
+       ) : null}
+ 
+-      {isSupervisor ? <MemberPicker members={pickerMembers} selectedId={member.id} days={range} /> : null}
++      {isReviewer ? <MemberPicker members={pickerMembers} selectedId={member.id} days={range} /> : null}
+ 
+       <GridRangeChips
+         active={range}
+-        memberId={isSupervisor && !isSelf ? member.id : undefined}
++        memberId={isReviewer && !isSelf ? member.id : undefined}
+       />
+ 
+       {hidden ? (
+@@ -133,6 +135,7 @@ export default async function AmalnamaGridPage({
+           rangeLabel={rangeLabel}
+           isSelf={isSelf}
+           viewerId={session.user.id}
++          canFeedback={isReviewer}
+           canManage={isSupervisor}
+         />
+       )}
+@@ -146,6 +149,7 @@ async function GridData({
+   rangeLabel,
+   isSelf,
+   viewerId,
++  canFeedback,
+   canManage,
+ }: {
+   member: { id: string; name: string; gender: string; joinedAt: Date };
+@@ -153,6 +157,7 @@ async function GridData({
+   rangeLabel: string;
+   isSelf: boolean;
+   viewerId: string;
++  canFeedback: boolean;
+   canManage: boolean;
+ }) {
+   const today = startOfBangladeshDay(getBangladeshToday());
+@@ -283,7 +288,7 @@ async function GridData({
+       isSelf={isSelf}
+       memberId={member.id}
+       comments={comments}
+-      canComment={canManage && !isSelf}
++      canComment={canFeedback && !isSelf}
+       viewerId={viewerId}
+       canManage={canManage}
+     />
+diff --git a/src/app/dashboard/(shell)/amalnama/page.tsx b/src/app/dashboard/(shell)/amalnama/page.tsx
+index 6232896..2b027f6 100644
+--- a/src/app/dashboard/(shell)/amalnama/page.tsx
++++ b/src/app/dashboard/(shell)/amalnama/page.tsx
+@@ -11,7 +11,7 @@ import { applicableItems, isNaflFastingItem, naflFastingReasonFor } from "@/lib/
+ import { categoryLabels } from "@/lib/constants";
+ import { findEntryForDay } from "@/lib/cycles";
+ import { formatBanglaDate, formatHijriDate, getBangladeshToday, getBangladeshWeekday, startOfBangladeshDay, toBanglaDigits } from "@/lib/dates";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { isAmalAdmin, isStaffRole, requireUser } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ import { Role } from "@prisma/client";
+ import { cn } from "@/lib/utils";
+@@ -31,10 +31,14 @@ const weekdayBn: Record<string, string> = {
+ export default async function AmalnamaPage({ searchParams }: { searchParams: Promise<{ day?: string; member?: string; date?: string }> }) {
+   const session = await requireUser();
+   const params = await searchParams;
+-  const staffEditor = isStaffRole(session.user.role) && typeof params.member === "string" && /^[a-f\d]{24}$/i.test(params.member);
+-  const targetUserId = staffEditor ? params.member! : session.user.id;
++  const requestedMember = typeof params.member === "string" && /^[a-f\d]{24}$/i.test(params.member) ? params.member : null;
++  const staffEditor = isStaffRole(session.user.role) && requestedMember !== null;
++  // আমল-অ্যাডমিন: may open another member's day, read-only (no saving, unlocking or deleting).
++  const reviewerView = !staffEditor && isAmalAdmin(session.user) && requestedMember !== null && requestedMember !== session.user.id;
++  const otherMember = staffEditor || reviewerView;
++  const targetUserId = otherMember ? requestedMember! : session.user.id;
+   const day: "today" | "yesterday" = params.day === "yesterday" ? "yesterday" : "today";
+-  const dateKey = staffEditor && typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
++  const dateKey = otherMember && typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
+   const today = startOfBangladeshDay(getBangladeshToday());
+   const yesterday = startOfBangladeshDay(addDays(today, -1));
+   const date = dateKey ? startOfBangladeshDay(new Date(`${dateKey}T00:00:00+06:00`)) : day === "yesterday" ? yesterday : today;
+@@ -73,7 +77,7 @@ export default async function AmalnamaPage({ searchParams }: { searchParams: Pro
+   const isPeriodDay = entry?.isPeriodDay ?? false;
+   const items = applicableItems(allItems, { gender, weekday, isPeriodDay, date });
+   const responses = new Map((entry?.responses ?? []).map((response) => [response.amalItemId, response]));
+-  const locked = entry?.status === "LOCKED" && !staffEditor;
++  const locked = (entry?.status === "LOCKED" && !staffEditor) || reviewerView;
+ 
+   const formItems: DailyFormItem[] = items.map((item) => {
+     const response = responses.get(item.id);
+@@ -99,7 +103,7 @@ export default async function AmalnamaPage({ searchParams }: { searchParams: Pro
+   });
+ 
+   const meta = {
+-    title: staffEditor ? `${viewer.name}-এর ${dateKey ? formatBanglaDate(date) : day === "today" ? "আজকের" : "গতকালের"} আমলনামা` : day === "today" ? "আজকের আমলনামা" : "গতকালের আমলনামা",
++    title: otherMember ? `${viewer.name}-এর ${dateKey ? formatBanglaDate(date) : day === "today" ? "আজকের" : "গতকালের"} আমলনামা` : day === "today" ? "আজকের আমলনামা" : "গতকালের আমলনামা",
+     weekdayLabel: weekdayBn[weekday],
+     banglaDate: formatBanglaDate(date),
+     hijriDate: formatHijriDate(date),
+@@ -123,7 +127,7 @@ export default async function AmalnamaPage({ searchParams }: { searchParams: Pro
+           ) : (
+             <Link
+               key={option}
+-              href={`/dashboard/amalnama?${new URLSearchParams({ ...(option === "yesterday" ? { day: "yesterday" } : {}), ...(staffEditor ? { member: targetUserId } : {}) }).toString()}`}
++              href={`/dashboard/amalnama?${new URLSearchParams({ ...(option === "yesterday" ? { day: "yesterday" } : {}), ...(otherMember ? { member: targetUserId } : {}) }).toString()}`}
+               role="tab"
+               aria-selected={active}
+               className={cn(
+@@ -144,7 +148,8 @@ export default async function AmalnamaPage({ searchParams }: { searchParams: Pro
+       ) : (
+         <>
+           {staffEditor ? <p className="rounded-2xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">উস্তাদজি মোড: এই সদস্যের আমলনামা সম্পাদনা, লক খোলা ও মুছে ফেলা যাবে।</p> : null}
+-          {locked ? <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm font-medium text-info">এই দিনের আমলনামা লক করা — শুধু দেখা যাবে।</p> : null}
++          {reviewerView ? <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm font-medium text-info">অ্যাডমিন মোড: এই সদস্যের আমলনামা শুধু দেখা যাবে — মতামত দিতে গ্রিড বা রিভিউ পাতায় যান।</p> : null}
++          {locked && !reviewerView ? <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm font-medium text-info">এই দিনের আমলনামা লক করা — শুধু দেখা যাবে।</p> : null}
+           <DailyForm
+             key={`${day}-${entry?.updatedAt?.getTime() ?? 0}-${isPeriodDay}`}
+             day={dateKey ? "today" : day}
+@@ -156,10 +161,10 @@ export default async function AmalnamaPage({ searchParams }: { searchParams: Pro
+             memberId={staffEditor ? targetUserId : undefined}
+             staffEditor={staffEditor}
+             dateKey={dateKey ?? undefined}
+-            excuseSlot={isFemale && !dateKey ? <PeriodToggle key="excuse" isPeriod={isPeriodDay} day={day} disabled={locked} memberId={staffEditor ? targetUserId : undefined} /> : null}
++            excuseSlot={isFemale && !dateKey ? <PeriodToggle key="excuse" isPeriod={isPeriodDay} day={day} disabled={locked} memberId={otherMember ? targetUserId : undefined} /> : null}
+           />
+-          {!staffEditor ? <PerfectDayCelebration /> : null}
+-          <Link href={`/dashboard/amalnama/grid${staffEditor ? `?member=${targetUserId}` : ""}`} className="flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-primary">
++          {!otherMember ? <PerfectDayCelebration /> : null}
++          <Link href={`/dashboard/amalnama/grid${otherMember ? `?member=${targetUserId}` : ""}`} className="flex items-center justify-center gap-1.5 py-2 text-sm font-semibold text-primary">
+             <LayoutGrid className="size-4" /> আগের দিনগুলোর হিসাব দেখুন
+           </Link>
+         </>
+diff --git a/src/app/dashboard/(shell)/layout.tsx b/src/app/dashboard/(shell)/layout.tsx
+index 8264551..a7b3d82 100644
+--- a/src/app/dashboard/(shell)/layout.tsx
++++ b/src/app/dashboard/(shell)/layout.tsx
+@@ -11,7 +11,7 @@ import { UserMenu } from "@/components/layout/user-menu";
+ import { ThemeToggle } from "@/components/theme/theme-toggle";
+ import { roleLabels } from "@/lib/constants";
+ import { formatBanglaDate, formatHijriDate } from "@/lib/dates";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { isAmalAdmin, isStaffRole, requireUser } from "@/lib/permissions";
+ 
+ function Avatar({ name, className = "size-9 text-sm" }: { name: string; className?: string }) {
+   return (
+@@ -26,6 +26,8 @@ export default async function ShellLayout({ children }: { children: React.ReactN
+   const role = session.user.role as Role;
+   const today = new Date();
+   const roleLabel = roleLabels[role];
++  // A member Ustadhji switched to আমল-অ্যাডমিন (also read by the Android app from these props).
++  const amalAdmin = isAmalAdmin(session.user);
+ 
+   return (
+     <div className="min-h-dvh">
+@@ -42,7 +44,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
+           <Brand href="/dashboard" />
+         </div>
+         <div className="no-scrollbar mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+-          <DashboardNav role={role} />
++          <DashboardNav role={role} amalAdmin={amalAdmin} />
+         </div>
+         <div className="shrink-0 space-y-1 border-t border-hairline p-3">
+           <div className="flex items-center gap-3 rounded-xl bg-surface-sunken px-3 py-2.5">
+@@ -77,6 +79,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
+               email={session.user.email}
+               roleLabel={roleLabel}
+               isStaff={isStaffRole(role)}
++              amalAdmin={amalAdmin}
+               hideAmalnama={session.user.hideAmalnama}
+             />
+           </div>
+@@ -87,7 +90,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
+         <div className="mx-auto w-full max-w-6xl">{children}</div>
+       </main>
+ 
+-      <MobileBottomNav role={role} name={session.user.name} roleLabel={roleLabel} />
++      <MobileBottomNav role={role} amalAdmin={amalAdmin} name={session.user.name} roleLabel={roleLabel} />
+       <PushAutoEnable />
+     </div>
+   );
+diff --git a/src/app/dashboard/(shell)/page.tsx b/src/app/dashboard/(shell)/page.tsx
+index 8c2601e..18c6138 100644
+--- a/src/app/dashboard/(shell)/page.tsx
++++ b/src/app/dashboard/(shell)/page.tsx
+@@ -15,7 +15,7 @@ import { SUMMARY_WINDOW_DAYS } from "@/lib/cycles";
+ import { loadPrayerStreak } from "@/lib/streaks";
+ import { bangladeshDateKey, formatBanglaDate, formatEnglishDate, formatHijriDate, getBangladeshToday, getBangladeshWeekday, startOfBangladeshDay } from "@/lib/dates";
+ import { getNoticesFor } from "@/lib/notices";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { isAmalAdmin, isStaffRole, requireUser } from "@/lib/permissions";
+ import { getTodayFastingInfo } from "@/lib/prayer-times";
+ import { prisma } from "@/lib/prisma";
+ 
+@@ -38,6 +38,7 @@ const quickLinks = [
+ export default async function DashboardPage() {
+   const session = await requireUser();
+   const staff = isStaffRole(session.user.role);
++  const amalAdmin = isAmalAdmin(session.user);
+   const today = startOfBangladeshDay(getBangladeshToday());
+   const isFriday = getBangladeshWeekday(today) === "FRIDAY";
+ 
+@@ -118,6 +119,17 @@ export default async function DashboardPage() {
+           </div>
+           <ArrowRight className="size-5 text-gold-foreground" />
+         </Link>
++      ) : amalAdmin ? (
++        <Link href="/dashboard/ustad" className="flex items-center gap-4 rounded-card border border-gold/40 bg-gold-soft p-4 transition hover:shadow-md">
++          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold text-white dark:text-[#0b3b40]">
++            <UsersRound className="size-5" />
++          </span>
++          <div className="min-w-0 flex-1">
++            <p className="font-bold text-gold-foreground">অ্যাডমিন প্যানেল</p>
++            <p className="text-xs text-muted-foreground">সদস্যদের আজকের আমলনামা, মন্তব্য ও রিভিউ</p>
++          </div>
++          <ArrowRight className="size-5 text-gold-foreground" />
++        </Link>
+       ) : null}
+ 
+       <nav aria-label="দ্রুত লিংক">
+diff --git a/src/app/dashboard/(shell)/ustad/page.tsx b/src/app/dashboard/(shell)/ustad/page.tsx
+index 0f9ab27..c177600 100644
+--- a/src/app/dashboard/(shell)/ustad/page.tsx
++++ b/src/app/dashboard/(shell)/ustad/page.tsx
+@@ -10,7 +10,7 @@ import { MemberBoard, type BoardMember } from "@/components/ustad/member-board";
+ import { Badge } from "@/components/ui/badge";
+ import { loadPrayerStreaks } from "@/lib/streaks";
+ import { bangladeshDateKey, formatBanglaDate, getBangladeshToday, startOfBangladeshDay } from "@/lib/dates";
+-import { requireUstadhOrAdmin } from "@/lib/permissions";
++import { isStaffRole, requireReviewer } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ 
+ export const metadata = { title: "তত্ত্বাবধান ড্যাশবোর্ড" };
+@@ -27,7 +27,9 @@ function timeAgo(date: Date) {
+ }
+ 
+ export default async function UstadDashboardPage() {
+-  const session = await requireUstadhOrAdmin();
++  // Ustadhji or an আমল-অ্যাডমিন (who only gets the read + review links below).
++  const session = await requireReviewer();
++  const staff = isStaffRole(session.user.role);
+   const today = startOfBangladeshDay(getBangladeshToday());
+ 
+   const members = await prisma.user.findMany({
+@@ -40,7 +42,7 @@ export default async function UstadDashboardPage() {
+ 
+   const header = (
+     <PageHeader
+-      eyebrow="উস্তাদ প্যানেল"
++      eyebrow={staff ? "উস্তাদ প্যানেল" : "অ্যাডমিন প্যানেল"}
+       title={`আসসালামু আলাইকুম, ${session.user.name}`}
+       description={`${formatBanglaDate(today)} — সদস্যদের আজকের আমলনামা, যাদের মনোযোগ দরকার এবং সাম্প্রতিক জমা এক নজরে।`}
+     />
+@@ -158,9 +160,9 @@ export default async function UstadDashboardPage() {
+           { href: "/dashboard/amalnama/grid?days=7", label: "সদস্যদের আমলনামা", icon: ClipboardList },
+           { href: "/dashboard/leaderboard", label: "লিডারবোর্ড", icon: Trophy },
+           { href: "/dashboard/ustad/reviews", label: "রিভিউ লিখুন", icon: MessageCircleHeart },
+-          { href: "/dashboard/ustad/notices", label: "নোটিশ দিন", icon: Megaphone },
+-          { href: "/dashboard/amal-items", label: "আমল আইটেম", icon: ListChecks },
+-        ].map((item) => (
++          { href: "/dashboard/ustad/notices", label: "নোটিশ দিন", icon: Megaphone, staffOnly: true },
++          { href: "/dashboard/amal-items", label: "আমল আইটেম", icon: ListChecks, staffOnly: true },
++        ].filter((item) => staff || !item.staffOnly).map((item) => (
+           <Link key={item.href} href={item.href} className="surface flex items-center gap-2.5 rounded-card p-3 text-sm font-semibold text-foreground transition hover:border-hairline-strong active:scale-[0.98]">
+             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+               <item.icon className="size-[18px]" />
+diff --git a/src/app/dashboard/(shell)/ustad/reviews/page.tsx b/src/app/dashboard/(shell)/ustad/reviews/page.tsx
+index b3217f6..adb629b 100644
+--- a/src/app/dashboard/(shell)/ustad/reviews/page.tsx
++++ b/src/app/dashboard/(shell)/ustad/reviews/page.tsx
+@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/design/empty-state";
+ import { PageHeader } from "@/components/design/page-header";
+ import { ReviewCard, ReviewComposer, type ReviewView } from "@/components/ustad/review-composer";
+ import { Card, CardContent } from "@/components/ui/card";
+-import { isAdminRole, requireUstadhOrAdmin } from "@/lib/permissions";
++import { isAdminRole, requireReviewer } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ 
+ export const metadata = { title: "সদস্যদের রিভিউ" };
+@@ -13,14 +13,15 @@ export const metadata = { title: "সদস্যদের রিভিউ" };
+ const isId = (value: unknown): value is string => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
+ 
+ export default async function UstadReviewsPage({ searchParams }: { searchParams: Promise<{ member?: string; cycle?: string }> }) {
+-  const session = await requireUstadhOrAdmin();
++  const session = await requireReviewer();
+   const params = await searchParams;
+   const isAdmin = isAdminRole(session.user.role);
+ 
+   const [members, reviews] = await Promise.all([
+-    prisma.user.findMany({ where: { isActive: true, role: Role.MEMBER, hideAmalnama: false }, orderBy: { name: "asc" }, select: { id: true, name: true, gender: true } }),
++    // An আমল-অ্যাডমিন is a member too — never offered to review themself.
++    prisma.user.findMany({ where: { isActive: true, role: Role.MEMBER, hideAmalnama: false, id: { not: session.user.id } }, orderBy: { name: "asc" }, select: { id: true, name: true, gender: true } }),
+     prisma.ustadhReview.findMany({
+-      // Admin sees every review; an Ustadh sees the ones they wrote.
++      // Ustadhji sees every review; an আমল-অ্যাডমিন sees the ones they wrote.
+       where: { member: { hideAmalnama: false }, ...(isAdmin ? {} : { reviewerId: session.user.id }) },
+       orderBy: { updatedAt: "desc" },
+       take: 60,
+@@ -44,7 +45,7 @@ export default async function UstadReviewsPage({ searchParams }: { searchParams:
+   return (
+     <div className="space-y-5">
+       <PageHeader
+-        eyebrow="উস্তাদ প্যানেল"
++        eyebrow={isAdmin ? "উস্তাদ প্যানেল" : "অ্যাডমিন প্যানেল"}
+         title="সদস্যদের রিভিউ"
+         description="সদস্যের আমলনামা দেখে উৎসাহ ও নসীহত দিন। প্রতি সদস্যের জন্য আপনার একটি চলমান রিভিউ থাকে — আবার লিখলে আপডেট হবে।"
+       />
+diff --git a/src/components/admin/user-manager.tsx b/src/components/admin/user-manager.tsx
+index 19ff645..0a94e89 100644
+--- a/src/components/admin/user-manager.tsx
++++ b/src/components/admin/user-manager.tsx
+@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
+ import { Button } from "@/components/ui/button";
+ import { Field, Input, Select } from "@/components/ui/input";
+ import { Switch } from "@/components/ui/switch";
+-import { createManagedUser, deleteManagedUser, resetManagedUserPassword, setGroupCreator, updateManagedUser, type UserActionResult } from "@/lib/actions/admin-users";
++import { createManagedUser, deleteManagedUser, resetManagedUserPassword, setAmalAdmin, setGroupCreator, updateManagedUser, type UserActionResult } from "@/lib/actions/admin-users";
+ import { genderLabels } from "@/lib/amal-audience";
+ import { roleLabels } from "@/lib/constants";
+ import { cn } from "@/lib/utils";
+@@ -30,6 +30,8 @@ export type ManagedUser = {
+   hideAmalnama: boolean;
+   /** Member may create groups and add people (Ustadhji always may). */
+   groupCreator: boolean;
++  /** আমল-অ্যাডমিন: a member who may see every member's Amalnama and give feedback (Ustadhji always may). */
++  amalAdmin: boolean;
+ };
+ 
+ type Editor = { mode: "create" } | { mode: "edit"; user: ManagedUser } | { mode: "password"; user: ManagedUser } | { mode: "delete"; user: ManagedUser } | null;
+@@ -178,6 +180,7 @@ export function UserManager({ users, currentUserId }: { users: ManagedUser[]; cu
+                       </Badge>
+                     ) : null}
+                     {user.role === Role.MEMBER && user.groupCreator ? <Badge variant="soft">গ্রুপ নির্মাতা</Badge> : null}
++                    {user.role === Role.MEMBER && user.amalAdmin ? <Badge variant="gold">অ্যাডমিন</Badge> : null}
+                   </div>
+                   <p className="mt-2 text-[11px] text-subtle-foreground">
+                     যোগদান {new Date(user.joinedAt).toLocaleDateString("bn-BD", { day: "numeric", month: "short", year: "numeric" })}
+@@ -194,6 +197,15 @@ export function UserManager({ users, currentUserId }: { users: ManagedUser[]; cu
+                   <Switch checked={user.groupCreator} disabled={isPending || !user.isActive} onCheckedChange={(next) => run(() => setGroupCreator(user.id, next))} aria-label={`${user.name} কে গ্রুপ তৈরির অনুমতি`} />
+                 </label>
+               ) : null}
++              {user.role === Role.MEMBER ? (
++                <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-surface-sunken px-3 py-2.5 text-sm">
++                  <span className="min-w-0">
++                    <span className="block font-semibold">অ্যাডমিন ক্ষমতা</span>
++                    <span className="block text-xs text-muted-foreground">সব সদস্যের আমলনামা দেখা, মতামত ও মন্তব্য, জমার নোটিফিকেশন</span>
++                  </span>
++                  <Switch checked={user.amalAdmin} disabled={isPending || !user.isActive} onCheckedChange={(next) => run(() => setAmalAdmin(user.id, next))} aria-label={`${user.name} কে অ্যাডমিন ক্ষমতা`} />
++                </label>
++              ) : null}
+               <div className="mt-3 flex gap-2 border-t border-hairline pt-3">
+                 <Button size="sm" variant="soft" className="flex-1" onClick={() => setEditor({ mode: "edit", user })}>
+                   <Pencil className="size-3.5" /> সম্পাদনা
+@@ -264,7 +276,7 @@ export function UserManager({ users, currentUserId }: { users: ManagedUser[]; cu
+           </label>
+           <p className="rounded-xl bg-surface-sunken px-3 py-2 text-xs leading-5 text-muted-foreground">
+             <UsersRound className="mr-1 inline size-3.5" />
+-            সদস্য: নিজের আমলনামা • উস্তাদজি: সদস্যদের আমলনামা দেখা, মন্তব্য, রিভিউ, নোটিশ, আমল আইটেম ও সম্পূর্ণ ব্যবস্থাপনা।
++            সদস্য: নিজের আমলনামা • অ্যাডমিন (সদস্যের সুইচ): এর সঙ্গে সদস্যদের আমলনামা দেখা, মন্তব্য ও রিভিউ • উস্তাদজি: সদস্যদের আমলনামা দেখা, মন্তব্য, রিভিউ, নোটিশ, আমল আইটেম ও সম্পূর্ণ ব্যবস্থাপনা।
+           </p>
+           <Button type="submit" className="w-full" disabled={isPending}>
+             {isPending ? "সংরক্ষণ হচ্ছে…" : editing ? "পরিবর্তন সংরক্ষণ" : "ব্যবহারকারী তৈরি করুন"}
+diff --git a/src/components/amalnama/grid-view.tsx b/src/components/amalnama/grid-view.tsx
+index 068c53e..2cb0847 100644
+--- a/src/components/amalnama/grid-view.tsx
++++ b/src/components/amalnama/grid-view.tsx
+@@ -381,6 +381,8 @@ export function GridView({
+           </Link>
+         ) : null}
+         {canManage && !isSelf ? <Link href={`/dashboard/amalnama?member=${memberId}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-hairline-strong bg-surface px-4 text-sm font-semibold text-foreground"><NotebookPen className="size-4" /> আজকের আমল সম্পাদনা</Link> : null}
++        {/* আমল-অ্যাডমিন: may comment, so may also read today's form (read-only). */}
++        {!canManage && canComment ? <Link href={`/dashboard/amalnama?member=${memberId}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-hairline-strong bg-surface px-4 text-sm font-semibold text-foreground"><NotebookPen className="size-4" /> আজকের আমল দেখুন</Link> : null}
+       </div>
+     </div>
+   );
+diff --git a/src/components/layout/dashboard-nav.tsx b/src/components/layout/dashboard-nav.tsx
+index 7a9d7cc..e2ece39 100644
+--- a/src/components/layout/dashboard-nav.tsx
++++ b/src/components/layout/dashboard-nav.tsx
+@@ -41,7 +41,8 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+ import { cn } from "@/lib/utils";
+ 
+ type NavItem = { label: string; href: string; icon: LucideIcon; roles?: Role[] };
+-type NavGroup = { title?: string; items: NavItem[]; roles?: Role[] };
++/** `amalAdminOnly`: shown only to a MEMBER whom Ustadhji made an আমল-অ্যাডমিন. */
++type NavGroup = { title?: string; items: NavItem[]; roles?: Role[]; amalAdminOnly?: boolean };
+ 
+ export const NAV_GROUPS: NavGroup[] = [
+   {
+@@ -88,6 +89,16 @@ export const NAV_GROUPS: NavGroup[] = [
+       { label: "সবার অবস্থান (লিডারবোর্ড)", href: "/dashboard/leaderboard", icon: Trophy, roles: ["MEMBER"] },
+     ],
+   },
++  {
++    // আমল-অ্যাডমিন: only the read + feedback pages of the Ustadh panel.
++    title: "অ্যাডমিন প্যানেল",
++    roles: ["MEMBER"],
++    amalAdminOnly: true,
++    items: [
++      { label: "সদস্যদের আজকের অবস্থা", href: "/dashboard/ustad", icon: UsersRound },
++      { label: "মতামত লিখুন", href: "/dashboard/ustad/reviews", icon: MessageCircleHeart },
++    ],
++  },
+   {
+     title: "উস্তাদ প্যানেল",
+     roles: ["USTADH"],
+@@ -122,16 +133,16 @@ function isActive(pathname: string, href: string) {
+   return matches.reduce((longest, h) => (h.length > longest.length ? h : longest), matches[0]) === href;
+ }
+ 
+-function visibleGroups(role: Role) {
++function visibleGroups(role: Role, amalAdmin: boolean) {
+   return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => !item.roles || item.roles.includes(role)) }))
+-    .filter((group) => (!group.roles || group.roles.includes(role)) && group.items.length > 0);
++    .filter((group) => (!group.roles || group.roles.includes(role)) && (!group.amalAdminOnly || amalAdmin) && group.items.length > 0);
+ }
+ 
+-function NavList({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
++function NavList({ role, amalAdmin = false, onNavigate }: { role: Role; amalAdmin?: boolean; onNavigate?: () => void }) {
+   const pathname = usePathname();
+   return (
+     <nav aria-label="মূল নেভিগেশন" className="space-y-5">
+-      {visibleGroups(role).map((group, index) => (
++      {visibleGroups(role, amalAdmin).map((group, index) => (
+         <div key={group.title ?? index}>
+           {group.title ? (
+             <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wider text-subtle-foreground">{group.title}</p>
+@@ -165,15 +176,15 @@ function NavList({ role, onNavigate }: { role: Role; onNavigate?: () => void })
+ }
+ 
+ /** Desktop sidebar body. */
+-export function DashboardNav({ role }: { role: Role }) {
+-  return <NavList role={role} />;
++export function DashboardNav({ role, amalAdmin = false }: { role: Role; amalAdmin?: boolean }) {
++  return <NavList role={role} amalAdmin={amalAdmin} />;
+ }
+ 
+ /**
+  * Phone navigation: four primary tabs + "আরও" which opens a full-height
+  * sheet with every section the role can reach (and sign-out / theme).
+  */
+-export function MobileBottomNav({ role, name, roleLabel }: { role: Role; name: string; roleLabel: string }) {
++export function MobileBottomNav({ role, amalAdmin = false, name, roleLabel }: { role: Role; amalAdmin?: boolean; name: string; roleLabel: string }) {
+   const pathname = usePathname();
+   const [open, setOpen] = useState(false);
+ 
+@@ -230,7 +241,7 @@ export function MobileBottomNav({ role, name, roleLabel }: { role: Role; name: s
+           <span className="text-sm font-medium text-muted-foreground">থিম</span>
+           <ThemeToggle />
+         </div>
+-        <NavList role={role} onNavigate={() => setOpen(false)} />
++        <NavList role={role} amalAdmin={amalAdmin} onNavigate={() => setOpen(false)} />
+         <div className="mt-4 border-t pt-3">
+           <SignOutButton />
+         </div>
+diff --git a/src/components/layout/notification-bell.tsx b/src/components/layout/notification-bell.tsx
+index 0758fd6..7939784 100644
+--- a/src/components/layout/notification-bell.tsx
++++ b/src/components/layout/notification-bell.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { Bell, CheckCheck, Flame, Megaphone, MessageCircle } from "lucide-react";
++import { Bell, CheckCheck, ClipboardCheck, Flame, Megaphone, MessageCircle } from "lucide-react";
+ import { usePathname, useRouter, useSearchParams } from "next/navigation";
+ import { useCallback, useEffect, useState } from "react";
+ 
+@@ -8,12 +8,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
+ import { toBanglaDigits } from "@/lib/dates";
+ import { cn } from "@/lib/utils";
+ 
+-type Item = { id: string; kind: "MESSAGE" | "NOTICE" | "STREAK"; title: string; body: string; href: string; readAt: string | null; createdAt: string };
++type Item = { id: string; kind: "MESSAGE" | "NOTICE" | "STREAK" | "SUBMIT"; title: string; body: string; href: string; readAt: string | null; createdAt: string };
+ 
+ const ICONS = {
+   MESSAGE: { icon: MessageCircle, tone: "bg-cat-quran/15 text-cat-quran" },
+   NOTICE: { icon: Megaphone, tone: "bg-warning/15 text-warning" },
+   STREAK: { icon: Flame, tone: "bg-cat-service/15 text-cat-service" },
++  SUBMIT: { icon: ClipboardCheck, tone: "bg-success/15 text-success" },
+ } as const;
+ 
+ function ago(iso: string) {
+diff --git a/src/components/layout/user-menu.tsx b/src/components/layout/user-menu.tsx
+index c041816..b613bbe 100644
+--- a/src/components/layout/user-menu.tsx
++++ b/src/components/layout/user-menu.tsx
+@@ -25,6 +25,7 @@ export function UserMenu({
+   email,
+   roleLabel,
+   isStaff,
++  amalAdmin = false,
+   site = false,
+   hideAmalnama = false,
+ }: {
+@@ -32,6 +33,8 @@ export function UserMenu({
+   email: string;
+   roleLabel: string;
+   isStaff: boolean;
++  /** A member Ustadhji made an আমল-অ্যাডমিন: gets a shortcut to the অ্যাডমিন প্যানেল. */
++  amalAdmin?: boolean;
+   /** On public pages (landing, calendar) also offer the way into the app and the reading pages. */
+   site?: boolean;
+   hideAmalnama?: boolean;
+@@ -183,6 +186,13 @@ export function UserMenu({
+             {isStaff ? <UsersRound /> : <MessagesSquare />} {isStaff ? "সদস্যদের বার্তা" : "উস্তাদজিকে বার্তা"}
+           </Link>
+         </DropdownMenuItem>
++        {amalAdmin && !isStaff ? (
++          <DropdownMenuItem asChild className="h-10 rounded-lg">
++            <Link href="/dashboard/ustad">
++              <UsersRound /> অ্যাডমিন প্যানেল
++            </Link>
++          </DropdownMenuItem>
++        ) : null}
+         <DropdownMenuSeparator />
+         <DropdownMenuItem variant="destructive" className="h-10 rounded-lg" disabled={signingOut} onSelect={signOut}>
+           <LogOut /> {signingOut ? "বের হচ্ছে…" : "লগআউট"}
+diff --git a/src/lib/actions/admin-users.ts b/src/lib/actions/admin-users.ts
+index b97dcf2..fdb36c0 100644
+--- a/src/lib/actions/admin-users.ts
++++ b/src/lib/actions/admin-users.ts
+@@ -115,6 +115,27 @@ export async function setGroupCreator(userId: string, allowed: boolean): Promise
+   }
+ }
+ 
++/**
++ * Ustadhji makes a member an আমল-অ্যাডমিন (or takes it back): they stay a member, but can also see every
++ * member's Amalnama (not hidden ones), write reviews / comments and get a notification on each submission.
++ * No system powers — users, roles, passwords, cycles, amal items, notices and settings stay Ustadhji-only.
++ */
++export async function setAmalAdmin(userId: string, allowed: boolean): Promise<UserActionResult> {
++  await requireAdmin();
++  const id = objectId.safeParse(userId);
++  if (!id.success) return { success: false, message: "ব্যবহারকারী ID সঠিক নয়।" };
++  try {
++    const user = await prisma.user.findUnique({ where: { id: id.data }, select: { role: true, name: true } });
++    if (!user) return { success: false, message: "ব্যবহারকারী পাওয়া যায়নি।" };
++    if (isStaffRole(user.role)) return { success: false, message: "উস্তাদজির কাছে এই ক্ষমতা সবসময়ই আছে।" };
++    await prisma.user.update({ where: { id: id.data }, data: { amalAdmin: Boolean(allowed) } });
++    refreshUsers();
++    return { success: true, message: allowed ? `${user.name} এখন অ্যাডমিন — সব সদস্যের আমলনামা দেখতে ও মতামত দিতে পারবেন।` : `${user.name} এর অ্যাডমিন ক্ষমতা সরানো হয়েছে।` };
++  } catch (error) {
++    return { success: false, message: messageFromError(error) };
++  }
++}
++
+ /** Admin sets a new password; the user is signed out of every device. */
+ export async function resetManagedUserPassword(formData: FormData): Promise<UserActionResult> {
+   await requireAdmin();
+diff --git a/src/lib/actions/admin.ts b/src/lib/actions/admin.ts
+index 71d7620..07e6125 100644
+--- a/src/lib/actions/admin.ts
++++ b/src/lib/actions/admin.ts
+@@ -1,13 +1,13 @@
+ "use server";
+ 
+-import { AmalAudience, AmalCategory, AmalInputType, Weekday } from "@prisma/client";
++import { AmalAudience, AmalCategory, AmalInputType, Role, Weekday } from "@prisma/client";
+ import { revalidatePath } from "next/cache";
+ import { z } from "zod";
+ 
+ import { syncAmalCatalog } from "../../../prisma/amal-catalog";
+ import { actionError } from "@/lib/action-error";
+ import { getStorageCycle } from "@/lib/cycles";
+-import { isAdminRole, requireAdmin, requireUstadhOrAdmin } from "@/lib/permissions";
++import { isAdminRole, requireAdmin, requireReviewer, requireUstadhOrAdmin } from "@/lib/permissions";
+ import { prisma } from "@/lib/prisma";
+ 
+ const objectId = z.string().regex(/^[a-f\d]{24}$/i);
+@@ -149,16 +149,17 @@ export async function resyncAmalCatalog() {
+   return result;
+ }
+ 
+-/** Cycle review — written by an Ustadh or an Admin, optionally shown to the member. */
++/** Cycle review — written by an Ustadh or an আমল-অ্যাডমিন, optionally shown to the member. */
+ export async function saveReview(formData: FormData) {
+-  const session = await requireUstadhOrAdmin();
++  const session = await requireReviewer();
+   const parsed = z
+     .object({ memberId: objectId, cycleId: objectId.optional(), comment: z.string().trim().min(3, "রিভিউ অন্তত ৩ অক্ষর").max(3000), isVisibleToMember: z.boolean() })
+     .safeParse({ memberId: formData.get("memberId"), cycleId: formData.get("cycleId") || undefined, comment: formData.get("comment"), isVisibleToMember: checkbox(formData, "isVisibleToMember") });
+   if (!parsed.success) throw actionError(400, parsed.error.issues[0]?.message ?? "রিভিউ তথ্য সঠিক নয়।");
+-  const member = await prisma.user.findUnique({ where: { id: parsed.data.memberId }, select: { id: true, hideAmalnama: true } });
++  const member = await prisma.user.findUnique({ where: { id: parsed.data.memberId }, select: { id: true, hideAmalnama: true, role: true } });
+   if (!member) throw actionError(404, "সদস্য পাওয়া যায়নি।");
+   if (member.hideAmalnama) throw actionError(403, "সদস্যটি তার আমলনামা লুকিয়ে রেখেছেন — রিভিউ দেওয়া যাচ্ছে না।");
++  if (member.role !== Role.MEMBER || member.id === session.user.id) throw actionError(403, "শুধু অন্য সদস্যদের রিভিউ দেওয়া যায়।");
+   const data = { comment: parsed.data.comment, isVisibleToMember: parsed.data.isVisibleToMember };
+   // No more cycles to choose: a reviewer keeps one running review per member (the latest one is edited).
+   const existing = await prisma.ustadhReview.findFirst({
+@@ -174,9 +175,9 @@ export async function saveReview(formData: FormData) {
+   refreshDashboard();
+ }
+ 
+-/** Reviewer (or Admin) deletes a review. */
++/** Reviewer (or Ustadhji) deletes a review. */
+ export async function deleteReview(reviewId: string) {
+-  const session = await requireUstadhOrAdmin();
++  const session = await requireReviewer();
+   if (!objectId.safeParse(reviewId).success) throw actionError(400, "রিভিউ ID সঠিক নয়।");
+   const review = await prisma.ustadhReview.findUnique({ where: { id: reviewId }, select: { reviewerId: true } });
+   if (!review) throw actionError(404, "রিভিউ পাওয়া যায়নি।");
+diff --git a/src/lib/actions/amalnama.ts b/src/lib/actions/amalnama.ts
+index f003cfb..ea8e170 100644
+--- a/src/lib/actions/amalnama.ts
++++ b/src/lib/actions/amalnama.ts
+@@ -9,9 +9,9 @@ import { getAmalCommentClient } from "@/components/amalnama/comment-db";
+ import { actionError } from "@/lib/action-error";
+ import { applicableItems } from "@/lib/amal-rules";
+ import { findEntryForDay, getStorageCycle } from "@/lib/cycles";
+-import { bangladeshDateKey, getBangladeshToday, getBangladeshWeekday, startOfBangladeshDay } from "@/lib/dates";
+-import { notifyStreakMilestone } from "@/lib/notifications";
+-import { isStaffRole, requireUser } from "@/lib/permissions";
++import { bangladeshDateKey, formatBanglaDate, getBangladeshToday, getBangladeshWeekday, startOfBangladeshDay } from "@/lib/dates";
++import { notifyAmalnamaSubmitted, notifyStreakMilestone } from "@/lib/notifications";
++import { canReview, isStaffRole, requireUser } from "@/lib/permissions";
+ import { loadPrayerStreak } from "@/lib/streaks";
+ import { prisma } from "@/lib/prisma";
+ import { calculateAmalItemScore, calculateCompletionPercentage, calculateDailyMaximum } from "@/lib/scoring";
+@@ -113,9 +113,11 @@ export async function saveDailyAmalnama(formData: FormData) {
+     await prisma.dailyAmalEntry.create({ data: { userId: targetUserId, cycleId: cycle.id, date, isPeriodDay: false, ...data } });
+   }
+ 
+-  // Tell Ustadhji when a member's takbir-e-ula / awwal-waqt streak reaches 40, 80, 120 … days.
+-  // (Saving or skipping the amalnama itself never notifies anyone.)
++  // Tell Ustadhji when a member's takbir-e-ula / awwal-waqt streak reaches 40, 80, 120 … days,
++  // and Ustadhji + আমল-অ্যাডমিনদের when a day is submitted for the first time (a hidden amalnama never notifies).
+   if (isSelf && viewer.role === "MEMBER" && !viewer.hideAmalnama) {
++    const firstSubmit = status === DailyEntryStatus.SUBMITTED && existing?.status !== DailyEntryStatus.SUBMITTED && existing?.status !== DailyEntryStatus.LOCKED;
++    if (firstSubmit) await notifyAmalnamaSubmitted({ memberId: targetUserId, memberName: session.user.name, dateKey: bangladeshDateKey(date), dateLabel: formatBanglaDate(date), percent: completionPercentage });
+     try {
+       const streak = await loadPrayerStreak({ id: targetUserId, gender: viewer.gender, joinedAt: viewer.joinedAt });
+       if (streak) await notifyStreakMilestone({ memberId: targetUserId, memberName: session.user.name, streak: streak.current, label: streak.label });
+@@ -183,16 +185,18 @@ export async function deleteDailyAmalnama(entryId: string) {
+ 
+ const commentSchema = z.object({ memberId: z.string().regex(/^[a-f\d]{24}$/i), comment: z.string().trim().min(2).max(1000) });
+ 
+-/** Ustadh/Admin feedback on a member's Amalnama. Members can read, never write. */
++/** Ustadh / আমল-অ্যাডমিন feedback on a member's Amalnama. Other members can read, never write. */
+ export async function addAmalComment(formData: FormData) {
+   const session = await requireUser();
+-  if (!isStaffRole(session.user.role)) throw actionError(403, "শুধুমাত্র অ্যাডমিন ও উস্তাদজি মন্তব্য রাখতে পারবেন।");
++  if (!canReview(session.user)) throw actionError(403, "শুধুমাত্র অ্যাডমিন ও উস্তাদজি মন্তব্য রাখতে পারবেন।");
+   const parsed = commentSchema.safeParse({ memberId: formData.get("memberId"), comment: formData.get("comment") });
+   if (!parsed.success) throw actionError(400, "মন্তব্যটি সঠিক নয়। অন্তত ২ অক্ষর লিখুন।");
+ 
+-  const member = await prisma.user.findUnique({ where: { id: parsed.data.memberId }, select: { id: true, hideAmalnama: true } });
++  const member = await prisma.user.findUnique({ where: { id: parsed.data.memberId }, select: { id: true, hideAmalnama: true, role: true } });
+   if (!member) throw actionError(404, "সদস্যটি পাওয়া যায়নি।");
+   if (member.hideAmalnama) throw actionError(403, "সদস্যটি তার আমলনামা লুকিয়ে রেখেছেন — মন্তব্য রাখা যাচ্ছে না।");
++  // An আমল-অ্যাডমিন comments only on other members (never on themself or Ustadhji).
++  if (!isStaffRole(session.user.role) && (member.id === session.user.id || member.role !== "MEMBER")) throw actionError(403, "শুধু অন্য সদস্যদের আমলনামায় মন্তব্য রাখা যায়।");
+ 
+   const client = getAmalCommentClient();
+   await client.amalComment.create({ data: { memberId: member.id, authorId: session.user.id, comment: parsed.data.comment } });
+diff --git a/src/lib/notifications.ts b/src/lib/notifications.ts
+index 890ed3a..23072f6 100644
+--- a/src/lib/notifications.ts
++++ b/src/lib/notifications.ts
+@@ -4,17 +4,18 @@ import { pushToUsers } from "@/lib/push";
+ import { prisma } from "@/lib/prisma";
+ 
+ /**
+- * In-app notifications. Deliberately limited to three things:
++ * In-app notifications. Deliberately limited to four things:
+  *  - a new chat message (to the other side of the thread),
+  *  - a new notice from Ustadhji (to its audience),
+  *  - a prayer-streak milestone (to Ustadhji) — every 40 days of unbroken
+- *    তাকবীরে উলা / আউয়াল ওয়াক্ত.
+- * Submitting / not submitting the daily amalnama never notifies anyone.
++ *    তাকবীরে উলা / আউয়াল ওয়াক্ত,
++ *  - a member submitting their daily amalnama (to Ustadhji and the আমল-অ্যাডমিনরা) —
++ *    once per member per day, never for a hidden amalnama. Not submitting notifies no one.
+  *
+  * Every helper is best-effort: a failed notification must never break the
+  * action (sending a message, posting a notice, saving an amalnama) it hangs off.
+  */
+-export type NotificationKind = "MESSAGE" | "NOTICE" | "STREAK";
++export type NotificationKind = "MESSAGE" | "NOTICE" | "STREAK" | "SUBMIT";
+ 
+ type Draft = { kind: NotificationKind; title: string; body: string; href: string };
+ 
+@@ -44,6 +45,15 @@ async function activeStaffIds(exceptId?: string) {
+   return staff.map((user) => user.id);
+ }
+ 
++/** Everyone who reviews Amalnama: active Ustadhji + active আমল-অ্যাডমিন members. */
++async function activeReviewerIds(exceptId?: string) {
++  const reviewers = await prisma.user.findMany({
++    where: { isActive: true, OR: [{ role: Role.USTADH }, { role: Role.MEMBER, amalAdmin: true }], ...(exceptId ? { id: { not: exceptId } } : {}) },
++    select: { id: true },
++  });
++  return reviewers.map((user) => user.id);
++}
++
+ export async function notifyNewMessage(input: { memberId: string; senderId: string; senderName: string; fromStaff: boolean; body: string }) {
+   try {
+     const draft = { kind: "MESSAGE" as const, body: preview(input.body) };
+@@ -86,6 +96,19 @@ export async function notifyStreakMilestone(input: { memberId: string; memberNam
+   }
+ }
+ 
++/** Called when a member submits a day's amalnama for the first time: tells Ustadhji and the আমল-অ্যাডমিনরা. */
++export async function notifyAmalnamaSubmitted(input: { memberId: string; memberName: string; dateKey: string; dateLabel: string; percent: number }) {
++  try {
++    await upsertFor(
++      await activeReviewerIds(input.memberId),
++      { kind: "SUBMIT", title: `${input.memberName} আমলনামা জমা দিয়েছেন`, body: `${input.dateLabel} • ${Math.round(input.percent).toLocaleString("bn-BD")}% সম্পন্ন`, href: `/dashboard/amalnama/grid?member=${input.memberId}&days=7` },
++      () => `submit:${input.memberId}:${input.dateKey}`,
++    );
++  } catch (error) {
++    console.error("notifyAmalnamaSubmitted failed", error);
++  }
++}
++
+ /** Everyone in the group except the sender: one refreshed bell entry per group. */
+ export async function notifyGroupMessage(input: { groupId: string; groupName: string; senderId: string; senderName: string; memberIds: string[]; body: string }) {
+   try {
+diff --git a/src/lib/permissions.ts b/src/lib/permissions.ts
+index 1ee6f68..7c303b9 100644
+--- a/src/lib/permissions.ts
++++ b/src/lib/permissions.ts
+@@ -21,9 +21,9 @@ const getSession = cache(async () => {
+   if (!session?.user) return null;
+   // The signed session cookie is cached for minutes — re-read role / isActive so a
+   // deactivation or demotion applies immediately.
+-  const fresh = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true, isActive: true, hideAmalnama: true } });
++  const fresh = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true, isActive: true, hideAmalnama: true, amalAdmin: true } });
+   if (!fresh) return null;
+-  return { ...session, user: { ...session.user, role: fresh.role, isActive: fresh.isActive, hideAmalnama: fresh.hideAmalnama } };
++  return { ...session, user: { ...session.user, role: fresh.role, isActive: fresh.isActive, hideAmalnama: fresh.hideAmalnama, amalAdmin: fresh.amalAdmin === true } };
+ });
+ 
+ export async function requireUser() {
+@@ -55,3 +55,24 @@ export function isAdminRole(role: unknown): boolean {
+   // only administrator now.
+   return role === Role.USTADH;
+ }
++
++/**
++ * আমল-অ্যাডমিন: a MEMBER whom Ustadhji switched on (`User.amalAdmin`). They keep
++ * filling their own Amalnama, and may also see every member's Amalnama (never a
++ * hidden one), write reviews / comments and get a notification on each
++ * submission — but none of Ustadhji's system powers.
++ */
++export function isAmalAdmin(user: { role?: unknown; amalAdmin?: boolean | null }): boolean {
++  return user.role === Role.MEMBER && user.amalAdmin === true;
++}
++
++/** Ustadhji or an আমল-অ্যাডমিন: may read members' Amalnama and give feedback. */
++export function canReview(user: { role?: unknown; amalAdmin?: boolean | null }): boolean {
++  return isStaffRole(user.role) || isAmalAdmin(user);
++}
++
++export async function requireReviewer() {
++  const session = await requireUser();
++  if (!canReview(session.user)) redirect("/dashboard");
++  return session;
++}

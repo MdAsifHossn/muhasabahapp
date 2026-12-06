@@ -41,10 +41,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (PushSetup.isConfigured(this)) {
-            askNotificationPermission()
-            PushSetup.start(this)
-        }
+        // Needed for prayer reminders as well as push messages.
+        askNotificationPermission()
+        if (PushSetup.isConfigured(this)) PushSetup.start(this)
     }
 
     override fun onNewIntent(intent: Intent) {

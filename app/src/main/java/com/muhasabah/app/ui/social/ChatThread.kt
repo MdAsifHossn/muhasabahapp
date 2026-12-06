@@ -507,7 +507,7 @@ private fun Composer(
                     onValueChange = onDraft,
                     placeholder = { Text(placeholder) },
                     maxLines = 6,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = scheme.background, focusedContainerColor = scheme.background),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )
@@ -538,7 +538,7 @@ private fun Composer(
 private fun Banner(icon: ImageVector, heading: String?, text: String, cancelLabel: String, onCancel: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(scheme.primaryContainer).padding(start = 12.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(scheme.primaryContainer).padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))

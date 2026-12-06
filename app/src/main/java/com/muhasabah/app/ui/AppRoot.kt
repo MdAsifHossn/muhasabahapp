@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -40,7 +41,15 @@ import com.muhasabah.app.data.SITE
 import com.muhasabah.app.ui.account.AccountScreen
 import com.muhasabah.app.ui.amal.amalGraph
 import com.muhasabah.app.ui.amal.amalLinks
+import com.muhasabah.app.ui.common.AppBottomBar
+import com.muhasabah.app.ui.common.BarItem
 import com.muhasabah.app.ui.common.LocalNavigator
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PanTool
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.muhasabah.app.ui.common.LocalOpenWeb
 import com.muhasabah.app.ui.common.Navigator
 import com.muhasabah.app.ui.common.SiteLink
@@ -60,6 +69,8 @@ import com.muhasabah.app.ui.names.NamesScreen
 import com.muhasabah.app.ui.pages.pagesGraph
 import com.muhasabah.app.ui.pages.pagesLinks
 import com.muhasabah.app.ui.quran.SurahListScreen
+import com.muhasabah.app.ui.quran.quranGraph
+import com.muhasabah.app.ui.quran.quranLinks
 import com.muhasabah.app.ui.quran.SurahReaderScreen
 import com.muhasabah.app.ui.social.socialGraph
 import com.muhasabah.app.ui.social.socialLinks
@@ -67,15 +78,21 @@ import com.muhasabah.app.ui.staff.staffGraph
 import com.muhasabah.app.ui.staff.staffLinks
 import kotlinx.coroutines.flow.first
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
-
-private val tabs = listOf(
-    Tab("home", "হোম", Icons.Rounded.Home),
-    Tab("quran", "কুরআন", Icons.AutoMirrored.Rounded.MenuBook),
-    Tab("hadith", "হাদীস", Icons.Rounded.AutoStories),
-    Tab("dua", "দোয়া", Icons.Rounded.PanTool),
-    Tab("account", "আমলনামা", Icons.Rounded.TaskAlt),
+private val memberTabs = listOf(
+    BarItem("home", "হোম", Icons.Outlined.Home, Icons.Rounded.Home),
+    BarItem("quran", "কুরআন", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
+    BarItem("hadith", "হাদীস", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
+    BarItem("dua", "দোয়া", Icons.Outlined.PanTool, Icons.Rounded.PanTool),
+    BarItem("account", "আমলনামা", Icons.Outlined.TaskAlt, Icons.Rounded.TaskAlt),
 )
+
+/** দোয়া (reachable from home) makes room for everyone's amalnama: the panel for Ustadhji / admin, the read-only list for members. */
+private val reviewerTabs = memberTabs.map {
+    if (it.route == "dua") BarItem("members", "সদস্যরা", Icons.Outlined.Groups, Icons.Rounded.Groups) else it
+}
+private val everyoneTabs = memberTabs.map {
+    if (it.route == "dua") BarItem("allmembers", "সদস্যরা", Icons.Outlined.Groups, Icons.Rounded.Groups) else it
+}
 
 /** Website paths for the core screens defined in this file. */
 private val coreLinks = listOf(
@@ -87,13 +104,14 @@ private val coreLinks = listOf(
     SiteLink("/dashboard/hadith") { _, _ -> "tab:hadith" },
     SiteLink("/dashboard/hadith/(?!bookmarks)([\\w-]+)") { m, _ -> "hadith/${m.groupValues[1]}" },
     SiteLink("/dashboard/hadith/([\\w-]+)/(\\d+)") { m, _ -> "hadith/${m.groupValues[1]}/${m.groupValues[2]}" },
+    SiteLink("/dashboard/members") { _, _ -> if (com.muhasabah.app.data.AppRole.reviewer) "tab:members" else "tab:allmembers" },
     SiteLink("/dashboard") { _, _ -> "tab:account" },
     SiteLink("/login") { _, _ -> "tab:account" },
 )
 
 /** Every website path the app can show natively, feature rules first. */
 private val siteLinks: List<SiteLink> by lazy {
-    dashboardLinks + amalLinks + socialLinks + meLinks + pagesLinks + staffLinks + coreLinks
+    dashboardLinks + amalLinks + socialLinks + meLinks + pagesLinks + staffLinks + quranLinks + coreLinks
 }
 
 @Composable
@@ -101,6 +119,7 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
+    val tabs = if (com.muhasabah.app.data.AppRole.reviewer) reviewerTabs else everyoneTabs
     val showBar = tabs.any { it.route == route }
     val context = LocalContext.current
 
@@ -140,23 +159,27 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
     CompositionLocalProvider(LocalNavigator provides navigator, LocalOpenWeb provides navigator::openSite) {
         Scaffold(
             contentWindowInsets = WindowInsets(0),
+            containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (showBar) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        tabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = route == tab.route,
-                                onClick = { nav.switchTab(tab.route) },
-                                icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(tab.label) },
-                            )
-                        }
-                    }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showBar,
+                    enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                ) {
+                    AppBottomBar(tabs, route) { nav.switchTab(it) }
                 }
             },
         ) { padding ->
+            com.muhasabah.app.update.UpdateCheck()
             Box(Modifier.fillMaxSize().padding(padding)) {
-                NavHost(nav, startDestination = "home") {
+                NavHost(
+                    nav,
+                    startDestination = "home",
+                    enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it / 10 } },
+                    exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) },
+                    popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { -it / 10 } },
+                    popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240)) { it / 10 } },
+                ) {
                     coreGraph(nav)
                     dashboardGraph()
                     amalGraph()
@@ -164,6 +187,7 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
                     meGraph()
                     pagesGraph()
                     staffGraph()
+                    quranGraph()
                 }
             }
         }
@@ -188,6 +212,8 @@ private fun NavGraphBuilder.coreGraph(nav: NavHostController) {
         val section = it.arguments!!.getInt("section")
         HadithReaderScreen(book, section, onBack = { nav.popBackStack() }, onOpen = { s -> nav.navigate("hadith/$book/$s") { popUpTo("hadith/$book") } })
     }
+    composable("members") { com.muhasabah.app.ui.staff.UstadDashboardScreen(asTab = true) }
+    composable("allmembers") { com.muhasabah.app.ui.dashboard.MembersScreen() }
     composable("dua") { DuaBooksScreen(onOpen = { id -> nav.navigate("dua/book/$id") }, onOpenChapter = { id -> nav.navigate("dua/chapter/$id") }) }
     composable("dua/book/{id}", listOf(navArgument("id") { type = NavType.IntType })) {
         DuaChaptersScreen(it.arguments!!.getInt("id"), onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("dua/chapter/$id") })

@@ -86,6 +86,7 @@ import com.muhasabah.app.ui.dashboard.categoryColor
 import com.muhasabah.app.ui.siteUrl
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import com.muhasabah.app.ui.theme.palette
 
 private val COVER_HUES = listOf("SALAH", "QURAN", "DHIKR", "SUNNAH", "CHARACTER", "SERVICE", "SELF_DISCIPLINE", "READING", "JUMUAH")
 
@@ -252,7 +253,7 @@ private fun LibraryHero(count: Int, input: String, onInput: (String) -> Unit, on
                 Spacer(Modifier.width(6.dp))
                 Text("বাংলা ইসলামি পাঠাগার", style = MaterialTheme.typography.labelMedium, color = PagesHeroMuted, fontWeight = FontWeight.Bold)
             }
-            Text("কিতাবখানা", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text("কিতাবখানা", style = MaterialTheme.typography.headlineMedium, color = palette.onHero)
             Text("তাফসীর, হাদীস, আকীদা, ফিকহ ও সীরাতের ${bn(count)}টি বই — পড়ুন ও ডাউনলোড করুন।", style = MaterialTheme.typography.bodySmall, color = PagesHeroMuted)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)) {
@@ -263,7 +264,7 @@ private fun LibraryHero(count: Int, input: String, onInput: (String) -> Unit, on
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = onSearch,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFF4F1EA), contentColor = Color(0xFF0B3B40)),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = palette.gold, contentColor = palette.onGold),
                 ) { Text("খুঁজুন", fontWeight = FontWeight.Bold) }
             }
         }
@@ -315,7 +316,7 @@ private fun BookCard(book: LibraryBookSummary, isSaved: Boolean, onToggleSave: (
 /** Publisher cover, or a generated cloth-bound cover (category hue, spine, gilt frame, title) like the website. */
 @Composable
 private fun BookCover(id: Int, title: String, cover: String?, large: Boolean, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(10.dp)
     val hue = categoryColor(COVER_HUES[id % COVER_HUES.size])
     val generated: @Composable () -> Unit = {
         Box(
@@ -343,7 +344,7 @@ private fun BookCover(id: Int, title: String, cover: String?, large: Boolean, mo
             }
         }
     }
-    Box(modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, Color.Black.copy(alpha = 0.08f), shape)) {
+    Box(modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
         if (cover != null) PagesRemoteImage(cover, Modifier.fillMaxSize(), maxWidthPx = if (large) 900 else 420, placeholder = generated) else generated()
     }
 }

@@ -5,7 +5,9 @@
   "description": "Helper scripts for the native Android app (icons, data export). The app itself is built with Gradle.",
   "scripts": {
     "assets": "node resources/make-assets.mjs",
-    "export-data": "cd ../muhasabah && node_modules/.bin/tsx --tsconfig tsconfig.json ../muhasabahapp/tools/export-data.ts"
+    "export-data": "cd ../muhasabah && node_modules/.bin/tsx --tsconfig tsconfig.json ../muhasabahapp/tools/export-data.ts",
+    "export-quran": "node tools/export-quran.mjs --tafsir=166",
+    "release": "node tools/make-release.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.6"

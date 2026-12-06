@@ -41,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +73,7 @@ fun AccountScreen() {
     var state by remember { mutableStateOf<AccountState>(auth.cachedUser?.let { AccountState.LoggedIn(it) } ?: AccountState.Checking) }
     var check by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(check) {
         if (state !is AccountState.LoggedIn) state = AccountState.Checking
@@ -90,6 +94,7 @@ fun AccountScreen() {
             scope.launch {
                 auth.signOut()
                 auth.cachedUser = null
+                com.muhasabah.app.data.AppRole.clear(context)
                 state = AccountState.LoggedOut
             }
         })
@@ -100,6 +105,8 @@ fun AccountScreen() {
 private fun LoginScreen(onLoggedIn: () -> Unit) {
     val auth = app().auth
     val scope = rememberCoroutineScope()
+    // Lets Google Password Manager / the phone's autofill service offer to save and fill the login.
+    val autofill = androidx.compose.ui.platform.LocalAutofillManager.current
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -125,6 +132,7 @@ private fun LoginScreen(onLoggedIn: () -> Unit) {
         scope.launch {
             try {
                 if (register) auth.signUp(name.trim(), email.trim(), password, gender) else auth.signIn(email.trim(), password)
+                autofill?.commit()
                 password = ""
                 confirm = ""
                 onLoggedIn()
@@ -154,14 +162,14 @@ private fun LoginScreen(onLoggedIn: () -> Unit) {
                     Tab(selected = tab == 1, onClick = { tab = 1; error = null }, text = { Text("নিবন্ধন") })
                 }
                 if (tab == 1) {
-                    OutlinedTextField(name, { name = it }, label = { Text("নাম") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(name, { name = it }, label = { Text("নাম") }, singleLine = true, modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PersonFullName })
                 }
                 OutlinedTextField(
                     email, { email = it },
                     label = { Text("ইমেইল") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username + ContentType.EmailAddress },
                 )
                 OutlinedTextField(
                     password, { password = it },
@@ -174,7 +182,7 @@ private fun LoginScreen(onLoggedIn: () -> Unit) {
                             Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = "পাসওয়ার্ড দেখুন")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = if (tab == 1) ContentType.NewPassword else ContentType.Password },
                 )
                 if (tab == 1) {
                     OutlinedTextField(
@@ -183,7 +191,7 @@ private fun LoginScreen(onLoggedIn: () -> Unit) {
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.NewPassword },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("লিঙ্গ:", style = MaterialTheme.typography.bodyMedium)

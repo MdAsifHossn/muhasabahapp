@@ -82,6 +82,26 @@ class ContentApi(private val client: OkHttpClient) {
 
     suspend fun surah(number: Int): QuranResponse = get("/api/quran/surah/$number", QuranResponse.serializer())
 
+    /**
+     * A surah or juz ([mode] "surah"/"juz") for a reciter and script. The site's defaults
+     * (Alafasy, Indo-Pak) use the bare path, so they share the cache with [surah] / offline copies;
+     * when offline, any other choice falls back to that cached default copy.
+     */
+    suspend fun quran(mode: String, id: Int, reciter: String = "ar.alafasy", script: String = "indopak"): QuranResponse {
+        if (mode == "surah" && reciter == "ar.alafasy" && script == "indopak") return surah(id)
+        val path = "/api/quran/$mode/$id"
+        if (reciter == "ar.alafasy" && script == "indopak") return get(path, QuranResponse.serializer())
+        return try {
+            get("$path?reciter=${enc(reciter)}&script=${enc(script)}", QuranResponse.serializer())
+        } catch (e: ApiException) {
+            if (!e.offline) throw e
+            if (mode == "surah") surah(id) else get(path, QuranResponse.serializer())
+        }
+    }
+
+    suspend fun quranTafsir(surah: Int, ayah: Int, id: Int): com.muhasabah.app.data.site.QuranTafsir =
+        get("/api/quran/tafsir?surah=$surah&ayah=$ayah&id=$id", com.muhasabah.app.data.site.QuranTafsir.serializer())
+
     suspend fun hadith(book: String, section: Int): HadithPayload = get("/api/hadith/$book/$section", HadithPayload.serializer())
 
     suspend fun prayerTimes(lat: Double, lon: Double, tz: String, name: String): PrayerTiming {

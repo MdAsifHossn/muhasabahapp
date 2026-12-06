@@ -54,6 +54,8 @@ import com.muhasabah.app.ui.common.bn
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.quran.NumberBadge
 import com.muhasabah.app.ui.theme.ArabicStyle
+import com.muhasabah.app.ui.theme.palette
+import com.muhasabah.app.ui.theme.AppPalette
 
 @Composable
 fun HadithBooksScreen(onOpen: (String) -> Unit) {
@@ -195,16 +197,16 @@ fun HadithReaderScreen(bookId: String, section: Int, onBack: () -> Unit, onOpen:
 
 private data class Grade(val label: String, val color: Color)
 
-private fun grade(entry: HadithEntry, allSahih: Boolean): Grade? {
-    if (allSahih) return Grade("সহীহ", Color(0xFF2E7D5B))
+private fun grade(entry: HadithEntry, allSahih: Boolean, p: AppPalette): Grade? {
+    if (allSahih) return Grade("সহীহ", p.success)
     val text = entry.grades.joinToString(" ") { it.grade }.lowercase()
     return when {
         text.isBlank() -> null
-        "maudu" in text || "fabricated" in text || "mawdu" in text -> Grade("জাল", Color(0xFFB3261E))
-        "da'if" in text || "daif" in text || "da`if" in text || "weak" in text -> Grade("দুর্বল", Color(0xFFB4482F))
-        "hasan" in text -> Grade("হাসান", Color(0xFF8A6D1E))
-        "sahih" in text -> Grade("সহীহ", Color(0xFF2E7D5B))
-        else -> Grade(entry.grades.first().grade, Color(0xFF5E6D6C))
+        "maudu" in text || "fabricated" in text || "mawdu" in text -> Grade("জাল", p.danger)
+        "da'if" in text || "daif" in text || "da`if" in text || "weak" in text -> Grade("দুর্বল", p.orange)
+        "hasan" in text -> Grade("হাসান", p.warning)
+        "sahih" in text -> Grade("সহীহ", p.success)
+        else -> Grade(entry.grades.first().grade, p.neutral)
     }
 }
 
@@ -217,7 +219,7 @@ private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, sec
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("হাদীস নং ${bn(hadith.number)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                grade(hadith, allSahih)?.let { g ->
+                grade(hadith, allSahih, palette)?.let { g ->
                     Surface(shape = MaterialTheme.shapes.small, color = g.color.copy(alpha = 0.12f)) {
                         Text(g.label, color = g.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                     }
