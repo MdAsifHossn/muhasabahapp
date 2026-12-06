@@ -26,8 +26,9 @@ import com.muhasabah.app.R
 class MuhasabahMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
-        Log.i(PushSetup.TAG, "FCM token refreshed: $token")
+        Log.i(PushSetup.TAG, "FCM token refreshed")
         FirebaseMessaging.getInstance().subscribeToTopic(PushSetup.TOPIC_ALL)
+        PushSetup.register(this, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

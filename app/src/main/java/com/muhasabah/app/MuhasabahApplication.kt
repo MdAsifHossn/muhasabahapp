@@ -29,7 +29,7 @@ class MuhasabahApplication : Application() {
         site = com.muhasabah.app.data.site.SiteBridge(http)
         catalog = CatalogRepository(this)
         api = ContentApi(http)
-        auth = AuthRepository(http)
+        auth = AuthRepository(http, this)
         prayerStore = PrayerStore(this)
         com.muhasabah.app.data.AppRole.load(this)
         PushSetup.createChannel(this)

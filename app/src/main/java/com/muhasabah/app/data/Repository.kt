@@ -113,7 +113,7 @@ class ContentApi(private val client: OkHttpClient) {
 }
 
 /** Email/password auth against the website's better-auth endpoints. Cookies are shared with the WebView. */
-class AuthRepository(private val client: OkHttpClient) {
+class AuthRepository(private val client: OkHttpClient, private val context: Context) {
     private val jsonType = "application/json".toMediaType()
 
     /** Last user seen this session, so the Amalnama tab opens without waiting. */
@@ -144,6 +144,7 @@ class AuthRepository(private val client: OkHttpClient) {
             val message = if (code == 401 || code == 400) "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" else "প্রবেশ করা যায়নি, আবার চেষ্টা করুন।"
             throw ApiException(message, code = code)
         }
+        com.muhasabah.app.push.PushSetup.register(context)
     }
 
     suspend fun signUp(name: String, email: String, password: String, gender: String) {
@@ -158,6 +159,7 @@ class AuthRepository(private val client: OkHttpClient) {
             val message = if (text.contains("USER_ALREADY_EXISTS")) "এই ইমেইলে ইতিমধ্যে অ্যাকাউন্ট আছে।" else "নিবন্ধন সম্পন্ন হয়নি, আবার চেষ্টা করুন।"
             throw ApiException(message, code = code)
         }
+        com.muhasabah.app.push.PushSetup.register(context)
     }
 
     /** Current user, or null when logged out. Throws [ApiException] (offline) when it cannot tell. */
@@ -173,6 +175,7 @@ class AuthRepository(private val client: OkHttpClient) {
     }
 
     suspend fun signOut() {
+        com.muhasabah.app.push.PushSetup.unregister(context)
         runCatching { post("/api/auth/sign-out", "{}") }
         withContext(Dispatchers.Main) {
             CookieManager.getInstance().removeAllCookies(null)
