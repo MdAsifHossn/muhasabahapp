@@ -89,7 +89,7 @@ internal fun LeadersBody(members: List<LeaderMember>, onPick: (LeaderMember) -> 
                         Text("নিয়মিততা ও সম্পন্নতার স্কোর, নামাজের ধারাবাহিকতা", color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(bn(members.size), color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(bn(members.size), color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("জন", color = palette.onHeroMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }

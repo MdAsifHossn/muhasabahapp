@@ -19,8 +19,8 @@ android {
         applicationId = "com.muhasabah.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
     }
 
     // Release signing: your own key from ../keystore.properties (git-ignored; storeFile, storePassword,
@@ -89,6 +89,8 @@ dependencies {
     implementation(libs.media3.datasource)
     implementation(libs.media3.database)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

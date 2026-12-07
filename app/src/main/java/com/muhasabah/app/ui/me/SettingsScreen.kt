@@ -1,5 +1,7 @@
 package com.muhasabah.app.ui.me
 
+import androidx.compose.ui.graphics.Brush
+import com.muhasabah.app.ui.common.bounceClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -173,7 +175,7 @@ fun MeSettingsScreen() {
                 fun choose(t: MeTheme) {
                     MeSettings.setThemeId(context, t.id)
                 }
-                ThemeGroup("প্রস্তাবিত থিম", "কম ঝুঁকির, সবচেয়ে ভারসাম্যপূর্ণ ছয়টি", ME_RECOMMENDED_THEMES.mapNotNull { (id, why) -> ME_THEMES.firstOrNull { it.id == id }?.let { it to why } }, selected, ::choose)
+                ThemeGroup("প্রস্তাবিত", "সবচেয়ে সুন্দর ছয়টি", ME_RECOMMENDED_THEMES.mapNotNull { (id, why) -> ME_THEMES.firstOrNull { it.id == id }?.let { it to why } }, selected, ::choose)
                 ME_THEME_GROUPS.forEach { (group, title, note) ->
                     ThemeGroup(title, note, ME_THEMES.filter { it.group == group }.map { it to null }, selected, ::choose)
                 }
@@ -211,48 +213,69 @@ private class Link(val icon: ImageVector, val title: String, val note: String, v
 
 @Composable
 private fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, String?>>, selected: String?, onChoose: (MeTheme) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (theme, why) -> ThemeTile(theme, why, theme.id == selected, Modifier.weight(1f)) { onChoose(theme) } }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(items.size, key = { items[it].first.id }) { i ->
+                val theme = items[i].first
+                ThemeTile(theme, theme.id == selected) { onChoose(theme) }
             }
         }
     }
 }
 
+/** Small tile: a mini page in the theme's colours + its name. */
 @Composable
-private fun ThemeTile(theme: MeTheme, why: String?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+private fun ThemeTile(theme: MeTheme, active: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(if (theme.soft) 16.dp else 12.dp)
+    val ring = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     Column(
-        modifier.clip(shape)
-            .border(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(onClick = onClick)
-            .padding(8.dp),
+        Modifier.width(84.dp).bounceClick(pressedScale = 0.92f, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Swatch(theme)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-            Text(theme.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (active) Icon(Icons.Rounded.Check, contentDescription = "নির্বাচিত", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+        Box(Modifier.size(84.dp, 64.dp).clip(shape).border(if (active) 2.5.dp else 1.dp, ring, shape)) {
+            Swatch(theme)
+            if (active) {
+                Box(
+                    Modifier.align(Alignment.Center).size(26.dp).clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Check, contentDescription = "নির্বাচিত", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp)) }
+            }
         }
-        if (why != null) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        Text(
+            theme.name,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
-/** A tiny page mock in the theme's own colours (like the website's Swatch). */
+/** A tiny page mock: background, a hero strip in the theme's gradient, a card and the accent button. */
 @Composable
 private fun Swatch(theme: MeTheme) {
-    Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(10.dp)).background(Color(theme.bg))) {
-        Box(Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp).fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp)).background(Color(theme.card)))
-        Box(Modifier.offset(x = 14.dp, y = 15.dp).width(30.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(theme.primary)))
-        Row(Modifier.align(Alignment.BottomStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(38.dp).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color(theme.accent)))
-            Box(Modifier.size(14.dp).clip(RoundedCornerShape(50)).background(Color(theme.primary)))
+    val bg = Color(theme.bg)
+    val card = Color(theme.card)
+    val primary = Color(theme.primary)
+    val accent = Color(theme.accent)
+    val hero = if (theme.dark && !theme.soft) {
+        listOf(androidx.compose.ui.graphics.lerp(card, primary, 0.22f), androidx.compose.ui.graphics.lerp(card, accent, 0.22f))
+    } else listOf(primary, accent)
+    Box(Modifier.fillMaxSize().background(bg)) {
+        Box(Modifier.padding(6.dp).fillMaxWidth().height(26.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(hero))) {
+            Box(Modifier.align(Alignment.BottomStart).padding(5.dp).width(26.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(if (theme.dark && !theme.soft) primary else Color.White))
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).width(22.dp).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color(theme.card)))
+        Row(Modifier.align(Alignment.BottomStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(30.dp).height(16.dp).clip(RoundedCornerShape(5.dp)).background(card))
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(primary))
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(accent))
+        }
     }
 }

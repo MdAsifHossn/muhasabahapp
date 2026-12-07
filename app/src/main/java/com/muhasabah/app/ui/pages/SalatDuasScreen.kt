@@ -267,7 +267,7 @@ private fun DuaSheet(dua: SalatDua, hasPrev: Boolean, hasNext: Boolean, onPrev: 
 }
 
 private fun fullGuide(duas: List<SalatDua>): String {
-    val header = "নামাজের প্রয়োজনীয় আরবি ও অর্থ (তাকবীর থেকে সালাম)\nউৎস: মুহাসাবাহ\n========================================\n\n"
+    val header = "নামাজের প্রয়োজনীয় আরবি ও অর্থ (তাকবীর থেকে সালাম)\nউৎস: আমলনামা\n========================================\n\n"
     return header + duas.joinToString("\n----------------------------------------\n\n") { d ->
         "[ধাপ ${d.step}] ${d.title} (${d.location})\n${d.arabic}\nঅর্থ: ${d.meaning}\nসূত্র: ${d.reference}\n"
     }
@@ -289,7 +289,7 @@ private fun printGuide(context: Context, duas: List<SalatDua>) {
         article{page-break-inside:avoid;border:1px solid #ddd;margin-bottom:12px;padding:10px;border-radius:6px}
         h3{font-size:15px;margin:0} small{font-weight:normal} .ar{font-size:22px;line-height:2;text-align:right;font-family:serif;margin:8px 0}
         p{font-size:13px;margin:4px 0} .ref{font-size:11px} .note{font-size:11px;font-style:italic}
-        </style></head><body><h1>নামাজের গুরুত্বপূর্ণ আরবি ও বাংলা অর্থ</h1><p class="sub">তাকবীরে তাহরীমা থেকে সালাম পর্যন্ত — মুহাসাবাহ সংকলন</p>$body</body></html>"""
+        </style></head><body><h1>নামাজের গুরুত্বপূর্ণ আরবি ও বাংলা অর্থ</h1><p class="sub">তাকবীরে তাহরীমা থেকে সালাম পর্যন্ত — আমলনামা সংকলন</p>$body</body></html>"""
     val webView = WebView(context)
     printingView = webView // keep a reference until printing starts
     webView.webViewClient = object : WebViewClient() {

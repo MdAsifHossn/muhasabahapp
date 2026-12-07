@@ -1,0 +1,107 @@
+package com.muhasabah.app.ui.quran
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/**
+ * Tajweed rules, in the order of tools/export-tajweed.mjs RULES (the index stored in the Quran text files).
+ * Colours follow the common colour-coded mushaf convention (as quran.com / alquran.cloud), with lighter tones on
+ * dark pages.
+ */
+enum class TajweedRule(val label: String, val hint: String, val light: Long, val dark: Long) {
+    HamWasl("হামযাতুল ওয়াসল", "মিলিয়ে পড়লে উচ্চারিত হয় না", 0xFF9E9E9E, 0xFF8A8F94),
+    LaamShamsiyah("লাম শামসিয়্যাহ", "লাম পড়া হয় না, পরের অক্ষরে তাশদীদ", 0xFF9E9E9E, 0xFF8A8F94),
+    Silent("নীরব অক্ষর", "লেখা থাকে, উচ্চারিত হয় না", 0xFF9E9E9E, 0xFF8A8F94),
+    MaddNormal("মাদ্দে তাবয়ী", "স্বাভাবিক মাদ্দ — ২ হরকত", 0xFF537FFF, 0xFF8FB0FF),
+    MaddPermissible("মাদ্দে জায়েয / আরিদ", "২, ৪ বা ৬ হরকত", 0xFF4050FF, 0xFF8C96FF),
+    MaddNecessary("মাদ্দে লাযিম", "অবশ্যই ৬ হরকত", 0xFF000EBC, 0xFF6E78FF),
+    MaddObligatory("মাদ্দে ওয়াজিব মুত্তাসিল", "৪ বা ৫ হরকত", 0xFF2144C1, 0xFF7C95F0),
+    Qalqalah("কলকলা", "সাকিন ق ط ب ج د — প্রতিধ্বনির মতো", 0xFFDD0008, 0xFFFF6B6E),
+    Ghunnah("গুন্নাহ", "নূন ও মীমে তাশদীদ — নাকে ২ হরকত", 0xFFFF7E1E, 0xFFFFA35C),
+    Ikhfa("ইখফা", "নূন সাকিন/তানবীন লুকিয়ে, গুন্নাহসহ", 0xFF9400A8, 0xFFD76BEA),
+    IkhfaShafawi("ইখফায়ে শাফাওয়ী", "মীম সাকিনের পরে ب", 0xFFD500B7, 0xFFFF6BE6),
+    Iqlab("ইকলাব", "নূন সাকিন/তানবীন ب-এর আগে م হয়ে যায়", 0xFF26BFFD, 0xFF6BD4FF),
+    IdghamGhunnah("ইদগাম (গুন্নাহসহ)", "ي ن م و — মিলিয়ে, নাকে", 0xFF169777, 0xFF43C9A6),
+    IdghamNoGhunnah("ইদগাম (গুন্নাহ ছাড়া)", "ل ر — মিলিয়ে, গুন্নাহ ছাড়া", 0xFF169200, 0xFF5BCB45),
+    IdghamShafawi("ইদগামে শাফাওয়ী", "মীম সাকিনের পরে م", 0xFF58B800, 0xFF8EDC45),
+    IdghamMutajanisayn("ইদগামে মুতাজানিসাইন", "একই মাখরাজের অক্ষর মিলে যায়", 0xFFA1A1A1, 0xFF9AA0A6),
+    IdghamMutaqaribayn("ইদগামে মুতাকারিবাইন", "কাছাকাছি মাখরাজের অক্ষর মিলে যায়", 0xFFA1A1A1, 0xFF9AA0A6);
+
+    fun color(dark: Boolean) = Color(if (dark) this.dark else light)
+}
+
+private val RULES = TajweedRule.entries
+
+/** Appends [arabic] with its tajweed rules coloured ([spans] = start, end, rule triples). */
+internal fun AnnotatedString.Builder.appendTajweed(arabic: String, spans: List<Int>, dark: Boolean) {
+    val base = length
+    append(arabic)
+    var i = 0
+    while (i + 2 < spans.size) {
+        val start = spans[i]
+        val end = spans[i + 1]
+        val rule = RULES.getOrNull(spans[i + 2])
+        if (rule != null && start in 0 until end && end <= arabic.length) {
+            addStyle(SpanStyle(color = rule.color(dark)), base + start, base + end)
+        }
+        i += 3
+    }
+}
+
+/** True when the reader page is dark (tajweed colours then use lighter tones). */
+@Composable
+internal fun readerIsDark() = MaterialTheme.colorScheme.background.luminance() < 0.4f
+
+/** Colour key: one row per colour (rules that share a colour share a row). */
+@Composable
+internal fun TajweedLegend(modifier: Modifier = Modifier) {
+    val dark = readerIsDark()
+    val groups = listOf(
+        listOf(TajweedRule.Qalqalah),
+        listOf(TajweedRule.Ghunnah),
+        listOf(TajweedRule.Ikhfa),
+        listOf(TajweedRule.IkhfaShafawi),
+        listOf(TajweedRule.Iqlab),
+        listOf(TajweedRule.IdghamGhunnah),
+        listOf(TajweedRule.IdghamNoGhunnah),
+        listOf(TajweedRule.IdghamShafawi),
+        listOf(TajweedRule.MaddNormal),
+        listOf(TajweedRule.MaddPermissible),
+        listOf(TajweedRule.MaddObligatory),
+        listOf(TajweedRule.MaddNecessary),
+        listOf(TajweedRule.HamWasl, TajweedRule.LaamShamsiyah, TajweedRule.Silent, TajweedRule.IdghamMutajanisayn, TajweedRule.IdghamMutaqaribayn),
+    )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        groups.forEach { g ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(14.dp).background(g[0].color(dark), CircleShape))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        if (g.size == 1) g[0].label else "ধূসর: না পড়া অক্ষর / একই বা কাছাকাছি মাখরাজের ইদগাম",
+                        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = g[0].color(dark),
+                    )
+                    if (g.size == 1) Text(g[0].hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

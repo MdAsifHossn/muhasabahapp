@@ -36,5 +36,8 @@ class MuhasabahApplication : Application() {
         com.muhasabah.app.push.PrayerAlarms.schedule(this)
         // Whole-Quran Alafasy recitation, fetched once in the background on Wi-Fi so it plays offline.
         com.muhasabah.app.data.quran.QuranDownloads.startDefaultAudioOnce(this)
+        // Bangla translations, Kutub al-Sittah hadith and the other tafsirs — also once, on Wi-Fi.
+        com.muhasabah.app.data.HadithOffline.init(this)
+        com.muhasabah.app.data.OfflineContent.startOnce(this)
     }
 }

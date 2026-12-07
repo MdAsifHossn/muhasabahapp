@@ -102,7 +102,15 @@ class ContentApi(private val client: OkHttpClient) {
     suspend fun quranTafsir(surah: Int, ayah: Int, id: Int): com.muhasabah.app.data.site.QuranTafsir =
         get("/api/quran/tafsir?surah=$surah&ayah=$ayah&id=$id", com.muhasabah.app.data.site.QuranTafsir.serializer())
 
-    suspend fun hadith(book: String, section: Int): HadithPayload = get("/api/hadith/$book/$section", HadithPayload.serializer())
+    /** A hadith kitab: from the phone when saved (works offline), else from the site — and then saved. */
+    suspend fun hadith(book: String, section: Int): HadithPayload = withContext(Dispatchers.IO) {
+        HadithOffline.read(book, section)?.let { saved ->
+            runCatching { AppJson.decodeFromString(HadithPayload.serializer(), saved) }.getOrNull()?.let { return@withContext it }
+        }
+        val raw = get("/api/hadith/$book/$section", kotlinx.serialization.json.JsonElement.serializer())
+        val text = raw.toString()
+        AppJson.decodeFromString(HadithPayload.serializer(), text).also { HadithOffline.write(book, section, text) }
+    }
 
     suspend fun prayerTimes(lat: Double, lon: Double, tz: String, name: String): PrayerTiming {
         val query = String.format(Locale.ROOT, "lat=%.2f&lon=%.2f&tz=%s&name=%s", lat, lon, enc(tz), enc(name))

@@ -199,10 +199,10 @@ private fun TodayHero(home: DashboardHome, open: (String) -> Unit, openSite: (St
     HeroCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(if (home.todaySubmitted) p.success else p.gold),
+                Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(if (home.todaySubmitted) p.success else p.heroCta),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (home.todaySubmitted) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (home.todaySubmitted) Color.White else p.onGold, modifier = Modifier.size(28.dp))
+                Icon(if (home.todaySubmitted) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (home.todaySubmitted) Color.White else p.onHeroCta, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -231,7 +231,7 @@ private fun TodayHero(home: DashboardHome, open: (String) -> Unit, openSite: (St
             Spacer(Modifier.height(12.dp))
             HeroGlass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = p.gold, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = p.heroAccent, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(streak, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -245,7 +245,7 @@ private fun HeroMini(label: String, icon: ImageVector, modifier: Modifier, onCli
     val p = palette
     HeroGlass(modifier.bounceClick(onClick = onClick), shape = RoundedCornerShape(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = p.gold, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = p.heroAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.height(3.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
@@ -262,16 +262,24 @@ private fun streakSummary(lines: List<String>): String? {
     return listOfNotNull(head.ifBlank { null }, best?.let { "সর্বোচ্চ $it" }, todayPart?.let { "আজ $it ওয়াক্ত" }).joinToString(" · ")
 }
 
-private val SHORT_LABELS = mapOf("টানা জমা" to "টানা জমা", "গড় সম্পন্নতা" to "গড়", "জমা দেওয়া দিন" to "জমা দিন", "সম্পন্ন আমল" to "সম্পন্ন আমল")
+private val SHORT_LABELS = mapOf("টানা জমা" to "টানা জমা", "গড় সম্পন্নতা" to "গড়", "জমা দেওয়া দিন" to "জমা দিন", "সম্পন্ন আমল" to "সম্পন্ন")
+
+/** "টানা ৪ দিন" from the takbir-e-ula streak card, as a stat. */
+private fun takbirStreak(lines: List<String>): String? {
+    val text = lines.joinToString(" ").replace(Regex("\\s+"), " ")
+    return Regex("টানা ([০-৯0-9]+) দিন").find(text)?.groupValues?.get(1)?.let { "$it দিন" }
+}
 
 @Composable
 private fun StatRow(home: DashboardHome) {
     val p = palette
     val accents = listOf(p.orange.tuned(), MaterialTheme.colorScheme.primary, p.info.tuned(), p.success.tuned())
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        home.stats.take(4).forEachIndexed { i, s ->
-            StatPill(s.value.replace(" দিন", "দি").let { if (it.length > 7) s.value else s.value }, SHORT_LABELS[s.label] ?: s.label, Modifier.weight(1f), accents[i % accents.size])
-        }
+    val pills = buildList {
+        home.stats.take(4).forEachIndexed { i, s -> add(Triple(s.value, SHORT_LABELS[s.label] ?: s.label, accents[i % accents.size])) }
+        takbirStreak(home.streakLines)?.let { add(1.coerceAtMost(size), Triple(it, "টানা তাকবীর", p.violet.tuned())) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        pills.forEach { (value, label, accent) -> StatPill(value, label, Modifier.weight(1f), accent) }
     }
 }
 

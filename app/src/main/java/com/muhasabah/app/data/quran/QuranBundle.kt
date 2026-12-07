@@ -24,6 +24,10 @@ class BundledAyah(
     val uthmani: String,
     val indopak: String,
     val bangla: String,
+    /** Tajweed colouring of [uthmani]: [start, end, rule] triples (tools/export-tajweed.mjs). */
+    val tajweed: List<Int> = emptyList(),
+    /** The same rules on [indopak]. */
+    val tajweedIndoPak: List<Int> = emptyList(),
 )
 
 class BundledSurah(val number: Int, val englishName: String, val ayahs: List<BundledAyah>)
@@ -102,6 +106,8 @@ object QuranBundle {
                 uthmani = row[4].jsonPrimitive.content,
                 indopak = row[5].jsonPrimitive.content,
                 bangla = row[6].jsonPrimitive.content,
+                tajweed = (row.getOrNull(7) as? JsonArray)?.map { it.jsonPrimitive.int }.orEmpty(),
+                tajweedIndoPak = (row.getOrNull(8) as? JsonArray)?.map { it.jsonPrimitive.int }.orEmpty(),
             )
         }
         return BundledSurah(n, obj["e"]?.jsonPrimitive?.content.orEmpty(), rows)
@@ -111,7 +117,7 @@ object QuranBundle {
      * A surah or juz ([mode] "surah"/"juz") in the same shape as the site's /api/quran reply.
      * Indo-Pak falls back to Uthmani for any ayah without Indo-Pak text (as the site does).
      */
-    suspend fun load(context: Context, mode: String, id: Int, reciter: String, script: String): QuranResponse {
+    suspend fun load(context: Context, mode: String, id: Int, reciter: String, script: String, translation: List<String>? = null): QuranResponse {
         val parts: List<Pair<BundledSurah, List<BundledAyah>>> = if (mode == "juz") {
             require(id in 1..30) { "juz $id" }
             val first = QuranJuzStarts[id - 1].first
@@ -125,7 +131,8 @@ object QuranBundle {
         var allIndoPak = wantIndoPak
         val ayahs = parts.flatMap { (s, list) ->
             list.map { a ->
-                val arabic = if (wantIndoPak && a.indopak.isNotBlank()) a.indopak else a.uthmani.also { if (wantIndoPak) allIndoPak = false }
+                val indoPak = wantIndoPak && a.indopak.isNotBlank()
+                val arabic = if (indoPak) a.indopak else a.uthmani.also { if (wantIndoPak) allIndoPak = false }
                 Ayah(
                     number = a.number,
                     numberInSurah = a.numberInSurah,
@@ -133,7 +140,8 @@ object QuranBundle {
                     surahNumber = s.number,
                     surahName = s.englishName,
                     arabic = arabic,
-                    bangla = a.bangla,
+                    bangla = translation?.getOrNull(a.number - 1)?.takeIf { it.isNotBlank() } ?: a.bangla,
+                    tajweed = if (indoPak) a.tajweedIndoPak else a.tajweed,
                     audio = audioUrl(context, reciter, a.number),
                 )
             }

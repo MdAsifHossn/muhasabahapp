@@ -237,6 +237,43 @@ internal fun QuranSettingsSheet(prefs: QuranReadPrefs, onChange: (QuranReadPrefs
                 OptionGrid(SCRIPTS, prefs.script) { onChange(prefs.copy(script = it)) }
             }
 
+            SettingsSection("তাজবীদ রঙ") {
+                var legend by remember { mutableStateOf(false) }
+                val on = prefs.tajweed
+                Surface(
+                    onClick = { onChange(prefs.copy(tajweed = !on)) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("কলকলা, গুন্নাহ, ইখফা, মাদ্দ… রঙে দেখান", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (on) "চালু — ইন্দো-পাক ও উসমানী দুই লিপিতেই" else "বন্ধ — সাধারণ লেখা",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+                    }
+                }
+                androidx.compose.material3.TextButton(onClick = { legend = !legend }) { Text(if (legend) "রঙের অর্থ লুকান" else "কোন রঙ কী বোঝায়?") }
+                if (legend) TajweedLegend(Modifier.padding(horizontal = 4.dp))
+            }
+
+            SettingsSection("বাংলা অনুবাদ") {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.muhasabah.app.data.quran.QuranTranslations.all.forEach { t ->
+                        val hint = listOfNotNull(
+                            t.by.takeIf { it.isNotBlank() },
+                            if (com.muhasabah.app.data.quran.QuranTranslations.isOnPhone(context, t.id)) null else "প্রথমবার ইন্টারনেট থেকে নামবে",
+                        ).joinToString(" · ").ifBlank { null }
+                        OptionRow(t.name, hint, prefs.translation == t.id) { onChange(prefs.copy(translation = t.id)) }
+                    }
+                }
+            }
+
             SettingsSection("তিলাওয়াত") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     QuranReciters.forEach { r ->

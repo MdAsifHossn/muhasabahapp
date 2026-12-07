@@ -291,7 +291,7 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
             CircularProgressIndicator(
                 progress = { percent / 100f },
                 modifier = Modifier.size(104.dp),
-                color = p.gold,
+                color = p.heroAccent,
                 trackColor = onHero.copy(alpha = 0.15f),
                 strokeWidth = 10.dp,
             )
@@ -308,7 +308,7 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
                 if (data.status == "LOCKED") add("লক করা")
                 if (data.meta.isExcused) add("ওজরের দিন")
             }
-            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = p.gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = p.heroAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = onHero, fontWeight = FontWeight.Bold)
             Text("পয়েন্ট ${bn(trim(score))}/${bn(trim(max))}", color = onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
             if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
@@ -320,7 +320,7 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
                 data.status == "LOCKED" -> "লক করা — শুধু দেখা যাবে"
                 else -> "এখনো সংরক্ষণ হয়নি"
             }
-            Text(statusLine, color = if (dirty) p.gold else onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            Text(statusLine, color = if (dirty) p.heroAccent else onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
         }
     }
     }

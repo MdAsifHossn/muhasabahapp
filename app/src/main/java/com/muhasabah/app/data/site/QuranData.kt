@@ -82,6 +82,10 @@ data class QuranReadPrefs(
     val speed: Float = 1f,
     /** Repeat each ayah this many times before moving on. */
     val repeat: Int = 1,
+    /** Colour the tajweed rules (Uthmani script). */
+    val tajweed: Boolean = true,
+    /** Bangla translation id (QuranTranslations). */
+    val translation: String = "bn.bengali",
 ) {
     val validReciter: String get() = if (QuranReciters.any { it.id == reciter }) reciter else QuranReciters[0].id
 

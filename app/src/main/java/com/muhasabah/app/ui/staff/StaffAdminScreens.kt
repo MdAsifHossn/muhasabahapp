@@ -97,7 +97,7 @@ private fun AdminBody(d: StaffAdminOverview) {
                         Text("আজ জমা দিয়েছেন", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         if (d.dateLine.isNotBlank()) Text(d.dateLine, color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("${d.submitted}/${d.totalMembers}", color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("${d.submitted}/${d.totalMembers}", color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text("সদস্যরা প্রতিদিন আমলনামা জমা দেন — কোনো মেয়াদ সেটআপের দরকার নেই।", color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)

@@ -35,6 +35,16 @@ data class AppPalette(
     val neutral: Color,
     val violet: Color,
     val orange: Color,
+    /** Main button on a hero card, and its text. */
+    val heroCta: Color = gold,
+    val onHeroCta: Color = onGold,
+    /** Highlight text/icons on a hero (dates, counts, flames). */
+    val heroAccent: Color = gold,
+    /** The two colours of the moving lights on hero cards. */
+    val glowA: Color = heroEnd,
+    val glowB: Color = gold,
+    /** Cute 3D-soft theme: rounder, puffier. */
+    val soft: Boolean = false,
 )
 
 val LightPalette = AppPalette(
@@ -45,9 +55,9 @@ val LightPalette = AppPalette(
     onHero = Color.White,
     onHeroMuted = Color.White.copy(alpha = 0.78f),
     heroGlass = Color.White.copy(alpha = 0.13f),
-    gold = Color(0xFFD9B45A),
-    onGold = Color(0xFF241C06),
-    goldSoft = Color(0xFFF6EBCB),
+    gold = Color(0xFFE0607E),
+    onGold = Color.White,
+    goldSoft = Color(0xFFFBE4EA),
     success = Color(0xFF15803D),
     warning = Color(0xFFC2700A),
     danger = Color(0xFFD12F2F),
@@ -60,15 +70,15 @@ val LightPalette = AppPalette(
 
 val DarkPalette = AppPalette(
     dark = true,
-    heroStart = Color(0xFF0A3A3E),
-    heroMid = Color(0xFF0E4D52),
-    heroEnd = Color(0xFF17676C),
+    heroStart = Color(0xFF0B1415),
+    heroMid = Color(0xFF0F1D1E),
+    heroEnd = Color(0xFF162426),
     onHero = Color(0xFFF2FBFA),
     onHeroMuted = Color(0xFFF2FBFA).copy(alpha = 0.74f),
     heroGlass = Color.White.copy(alpha = 0.09f),
-    gold = Color(0xFFE6C878),
-    onGold = Color(0xFF241C06),
-    goldSoft = Color(0xFF3A3220),
+    gold = Color(0xFFA78BFA),
+    onGold = Color(0xFF12082A),
+    goldSoft = Color(0xFF221A38),
     success = Color(0xFF4ADE80),
     warning = Color(0xFFFBBF24),
     danger = Color(0xFFF87171),

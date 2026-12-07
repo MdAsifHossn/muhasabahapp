@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.quran
 
+import com.muhasabah.app.ui.common.appear
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -208,7 +209,7 @@ fun SurahListScreen(onOpen: (Int) -> Unit) {
                                     singleLine = true,
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "মুছুন") } },
-                                    placeholder = { Text("সূরার নাম বা নম্বর… (যেমন: ইয়াসীন, ৩৬)") },
+                                    placeholder = { Text("সূরার নাম বা নম্বর", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                     shape = MaterialTheme.shapes.medium,
                                 )
                             }
@@ -289,7 +290,7 @@ private fun ResumeHero(surahs: List<Surah>, store: QuranStore, onOpenSurah: (Int
     val read = progress?.readAyahs?.size
 
     Column(
-        Modifier.padding(horizontal = 16.dp).padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(HeroBrush).padding(20.dp),
+        Modifier.padding(horizontal = 16.dp).padding(top = 4.dp).fillMaxWidth().appear(rise = 26.dp).clip(MaterialTheme.shapes.extraLarge).background(HeroBrush).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = HeroGold, modifier = Modifier.size(14.dp))
@@ -337,7 +338,7 @@ private fun ResumeHero(surahs: List<Surah>, store: QuranStore, onOpenSurah: (Int
             },
             modifier = Modifier.padding(top = 18.dp).height(46.dp),
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HeroGold, contentColor = Color(0xFF0B3B40)),
+            colors = ButtonDefaults.buttonColors(containerColor = com.muhasabah.app.ui.theme.palette.heroCta, contentColor = com.muhasabah.app.ui.theme.palette.onHeroCta),
         ) {
             Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))

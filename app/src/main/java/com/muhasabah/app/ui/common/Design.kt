@@ -1,6 +1,18 @@
 package com.muhasabah.app.ui.common
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -72,20 +84,50 @@ fun Modifier.bounceClick(enabled: Boolean = true, pressedScale: Float = 0.96f, o
         .clickable(interactionSource = source, indication = ripple(), enabled = enabled, onClick = onClick)
 }
 
+/**
+ * Entrance: fades in while rising a little and settling from 97% scale. Every card, hero and tile uses it,
+ * so screens build up softly instead of popping in.
+ */
+fun Modifier.appear(delayMillis: Int = 0, rise: Dp = 18.dp): Modifier = composed {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
+        progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+    }
+    graphicsLayer {
+        val v = progress.value
+        alpha = v
+        translationY = (1f - v) * rise.toPx()
+        val sc = 0.97f + 0.03f * v
+        scaleX = sc; scaleY = sc
+    }
+}
+
 // ── Depth ────────────────────────────────────────────────────────────────
 
 /** Soft, brand-tinted drop shadow that gives cards their raised (3D) look. */
 @Composable
 fun Modifier.softShadow(shape: Shape, elevation: Dp = 8.dp): Modifier {
-    val tint = if (palette.dark) Color.Black else MaterialTheme.colorScheme.primary
-    return shadow(elevation, shape, clip = false, ambientColor = tint.copy(alpha = 0.18f), spotColor = tint.copy(alpha = 0.28f))
+    val p = palette
+    val tint = when {
+        p.soft -> MaterialTheme.colorScheme.primary
+        p.dark -> Color.Black
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val e = if (p.soft) elevation * 1.6f else elevation
+    return shadow(e, shape, clip = false, ambientColor = tint.copy(alpha = if (p.soft) 0.30f else 0.18f), spotColor = tint.copy(alpha = if (p.soft) 0.42f else 0.28f))
 }
 
 /** Card face: a light top edge fading down — reads as a lit, raised surface. */
 @Composable
 fun cardBrush(): Brush {
     val c = MaterialTheme.colorScheme
-    return Brush.verticalGradient(listOf(c.surface, if (palette.dark) c.surfaceContainer else c.surfaceContainer.copy(alpha = 0.9f)))
+    val p = palette
+    if (p.soft) {
+        val top = if (p.dark) androidx.compose.ui.graphics.lerp(c.surface, Color.White, 0.06f) else c.surface
+        return Brush.verticalGradient(listOf(top, androidx.compose.ui.graphics.lerp(c.surface, c.primary, if (p.dark) 0.10f else 0.06f)))
+    }
+    return Brush.verticalGradient(listOf(c.surface, if (p.dark) c.surfaceContainer else c.surfaceContainer.copy(alpha = 0.9f)))
 }
 
 /** Card rim: bright on top, faint below (a bevel). */
@@ -108,6 +150,7 @@ fun AppCard(
 ) {
     Box(
         modifier
+            .appear()
             .let { if (onClick != null) it.bounceClick(onClick = onClick) else it }
             .softShadow(shape, elevation)
             .clip(shape)
@@ -135,6 +178,7 @@ fun HeroCard(
     Box(
         modifier
             .fillMaxWidth()
+            .appear(rise = 26.dp)
             .softShadow(shape, 14.dp)
             .clip(shape)
             .background(heroBrush)
@@ -147,34 +191,43 @@ fun HeroCard(
     }
 }
 
+/** Moving lights in the theme colours + a slowly turning eight-point star (রুবউল হিযব). */
 @Composable
 private fun HeroDecoration(modifier: Modifier) {
-    val glow = palette.gold
+    val p = palette
+    val motion = rememberInfiniteTransition(label = "hero")
+    val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    val turn by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "turn")
+    val breathe by motion.animateFloat(0.75f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    val glowA = p.glowA
+    val glowB = p.glowB
+    val lineColor = if (p.onHero.red < 0.5f) Color.Black else Color.White
     Canvas(modifier) {
-        drawCircle(
-            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), center = Offset(size.width * 0.92f, 0f), radius = size.width * 0.65f),
-            radius = size.width * 0.65f,
-            center = Offset(size.width * 0.92f, 0f),
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), center = Offset(0f, size.height), radius = size.width * 0.55f),
-            radius = size.width * 0.55f,
-            center = Offset(0f, size.height),
-        )
-        // Eight-point star outline (two overlapping squares), partly off the right edge.
+        val w = size.width
+        val h = size.height
+        // Light A drifts along the top, light B along the bottom, crossing each other slowly.
+        val a = Offset(w * (0.95f - 0.45f * drift), h * (0.05f + 0.25f * drift))
+        val rA = w * 0.62f * breathe
+        drawCircle(Brush.radialGradient(listOf(glowA.copy(alpha = if (p.dark) 0.30f else 0.32f), Color.Transparent), center = a, radius = rA), radius = rA, center = a)
+        val b = Offset(w * (0.05f + 0.50f * drift), h * (1.0f - 0.20f * drift))
+        val rB = w * 0.55f
+        drawCircle(Brush.radialGradient(listOf(glowB.copy(alpha = if (p.dark) 0.26f else 0.30f), Color.Transparent), center = b, radius = rB), radius = rB, center = b)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent), center = Offset(w * 0.9f, 0f), radius = w * 0.5f), radius = w * 0.5f, center = Offset(w * 0.9f, 0f))
+        // Eight-point star outline (two overlapping squares), partly off the right edge, slowly turning.
         val r = size.minDimension * 0.55f
-        val c = Offset(size.width - r * 0.35f, size.height * 0.5f)
-        for (turn in 0..1) {
+        val c = Offset(w - r * 0.35f, h * 0.5f)
+        val start = Math.toRadians(turn.toDouble())
+        for (k in 0..1) {
             val path = Path()
             for (i in 0..3) {
-                val a = (PI / 4 * turn + PI / 2 * i).toFloat()
-                val pt = Offset(c.x + r * cos(a), c.y + r * sin(a))
+                val ang = (start + PI / 4 * k + PI / 2 * i).toFloat()
+                val pt = Offset(c.x + r * cos(ang), c.y + r * sin(ang))
                 if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
             }
             path.close()
-            drawPath(path, Color.White.copy(alpha = 0.07f), style = Stroke(width = 2.dp.toPx()))
+            drawPath(path, lineColor.copy(alpha = 0.08f), style = Stroke(width = 2.dp.toPx()))
         }
-        drawCircle(Color.White.copy(alpha = 0.06f), radius = r * 0.42f, center = c, style = Stroke(width = 1.5.dp.toPx()))
+        drawCircle(lineColor.copy(alpha = 0.07f), radius = r * 0.42f, center = c, style = Stroke(width = 1.5.dp.toPx()))
     }
 }
 
@@ -187,23 +240,41 @@ fun HeroGlass(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes
     )
 }
 
-/** Primary call-to-action on a hero (gold) or secondary (glass). */
+/** Primary call-to-action on a hero (theme colour, with a light sweeping across now and then) or secondary (glass). */
 @Composable
 fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
     val p = palette
-    val shape = RoundedCornerShape(12.dp)
+    val shape = if (p.soft) RoundedCornerShape(50) else RoundedCornerShape(14.dp)
+    val shine = if (primary) {
+        val t = rememberInfiniteTransition(label = "shine")
+        t.animateFloat(-0.4f, 1.6f, infiniteRepeatable(tween(4200, delayMillis = 600, easing = LinearEasing)), label = "sweep").value
+    } else null
     Row(
         modifier
             .bounceClick(onClick = onClick)
-            .then(if (primary) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.35f)) else Modifier)
+            .then(if (primary) Modifier.shadow(10.dp, shape, ambientColor = p.heroCta.copy(alpha = 0.35f), spotColor = p.heroCta.copy(alpha = 0.45f)) else Modifier)
             .clip(shape)
-            .background(if (primary) Brush.verticalGradient(listOf(p.gold, lerpGold(p.gold))) else Brush.verticalGradient(listOf(p.heroGlass, p.heroGlass)))
-            .border(1.dp, if (primary) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.14f), shape)
+            .background(if (primary) Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(p.heroCta, Color.White, 0.12f), p.heroCta, androidx.compose.ui.graphics.lerp(p.heroCta, Color.Black, 0.10f))) else Brush.verticalGradient(listOf(p.heroGlass, p.heroGlass)))
+            .border(1.dp, if (primary) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.16f), shape)
+            .then(
+                if (shine != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                    drawContent()
+                    val x = size.width * shine
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), Color.Transparent),
+                            start = Offset(x - size.height * 1.2f, 0f),
+                            end = Offset(x, size.height),
+                        ),
+                        blendMode = BlendMode.SrcAtop,
+                    )
+                } else Modifier,
+            )
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        val color = if (primary) p.onGold else p.onHero
+        val color = if (primary) p.onHeroCta else p.onHero
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(7.dp))
@@ -211,8 +282,6 @@ fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, 
         Text(text, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
-private fun lerpGold(c: Color) = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.16f)
 
 // ── Small building blocks ────────────────────────────────────────────────
 
@@ -232,25 +301,22 @@ fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, siz
     }
 }
 
-/** Compact launcher-style shortcut: badge + one-line label. */
+/** Compact launcher-style shortcut: a raised card holding the badge and a one-line label (fills its column). */
 @Composable
 fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).bounceClick(pressedScale = 0.92f, onClick = onClick).padding(vertical = 6.dp),
+        modifier
+            .appear(rise = 12.dp)
+            .bounceClick(pressedScale = 0.92f, onClick = onClick)
+            .softShadow(tileShape(), 4.dp)
+            .clip(tileShape())
+            .background(cardBrush())
+            .border(1.dp, rimBrush(), tileShape())
+            .padding(top = 10.dp, bottom = 8.dp, start = 2.dp, end = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .softShadow(RoundedCornerShape(12.dp), 5.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(cardBrush())
-                .border(1.dp, rimBrush(), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            IconBadge(icon, tint, size = 42.dp, iconSize = 22.dp)
-        }
-        Spacer(Modifier.height(7.dp))
+        IconBadge(icon, tint, size = 40.dp, iconSize = 21.dp)
+        Spacer(Modifier.height(6.dp))
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
@@ -263,12 +329,15 @@ fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: Modifier 
     }
 }
 
+@Composable
+private fun tileShape(): Shape = if (palette.soft) RoundedCornerShape(20.dp) else RoundedCornerShape(12.dp)
+
 /** Grid of [QuickTile]s, [columns] per row (no nested lazy list). */
 @Composable
 fun <T> TileGrid(items: List<T>, columns: Int = 4, modifier: Modifier = Modifier, tile: @Composable (T, Modifier) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { tile(it, Modifier.weight(1f)) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -280,7 +349,7 @@ fun <T> TileGrid(items: List<T>, columns: Int = 4, modifier: Modifier = Modifier
 @Composable
 fun StatPill(value: String, label: String, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.primary) {
     AppCard(modifier, padding = 0.dp, elevation = 4.dp, shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = accent, maxLines = 1, softWrap = false)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

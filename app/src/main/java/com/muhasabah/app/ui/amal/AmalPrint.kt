@@ -87,7 +87,7 @@ object AmalPrint {
 
         // Header
         bold.textSize = 16f; bold.color = BRAND
-        c.drawText("মুহাসাবাহ — আমলের খাতা", M, M + 14f, bold)
+        c.drawText("আমলনামা — আমলের খাতা", M, M + 14f, bold)
         bold.textSize = 11f; bold.color = INK
         c.drawText(grid.memberName, M, M + 32f, bold)
         text.textSize = 8.5f; text.color = MUTED
@@ -208,10 +208,10 @@ object AmalPrint {
     }
 
     /** Opens Android's print dialog (a printer, or "Save as PDF"). */
-    fun print(context: Context, file: File, jobName: String) {
+    fun print(context: Context, file: File, jobName: String, landscape: Boolean = true) {
         val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
         val attrs = PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+            .setMediaSize(if (landscape) PrintAttributes.MediaSize.ISO_A4.asLandscape() else PrintAttributes.MediaSize.ISO_A4.asPortrait())
             .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()

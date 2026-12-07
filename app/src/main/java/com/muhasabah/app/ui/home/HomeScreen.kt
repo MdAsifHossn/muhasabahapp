@@ -96,6 +96,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.muhasabah.app.R
 import com.muhasabah.app.data.ApiException
@@ -323,7 +324,7 @@ private fun Header(name: String?, loggedIn: Boolean, onBell: () -> Unit, onProfi
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("মুহাসাবাহ", style = MaterialTheme.typography.titleLarge)
+            Text("আমলনামা", style = MaterialTheme.typography.titleLarge)
             Text(
                 name?.trim()?.ifBlank { null } ?: "হিসাব দিনের আগে নিজের হিসাব নিন",
                 style = MaterialTheme.typography.bodySmall,
@@ -358,13 +359,20 @@ private fun HomeHero(
 ) {
     val p = palette
     HeroCard {
-        Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.onHeroMuted, style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(10.dp))
+        Text(
+            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+            color = p.onHero.copy(alpha = 0.92f),
+            style = com.muhasabah.app.ui.theme.ArabicStyle.copy(fontSize = 25.sp, lineHeight = 34.sp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth().padding(top = 0.dp),
+        )
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${bn(today.dayOfMonth)} ${GREG_MONTHS[today.monthValue - 1]}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text(WEEKDAYS[today.dayOfWeek.value - 1] + " · " + bn(today.year), color = p.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                Text(hijriText(today), color = p.gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(hijriText(today), color = p.heroAccent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             if (timing != null) {
                 val (_, next) = currentAndNext(timing.minutes, nowMinutes)
@@ -373,7 +381,7 @@ private fun HomeHero(
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.End) {
                         Text("পরবর্তী ওয়াক্ত", color = p.onHeroMuted, style = MaterialTheme.typography.labelSmall)
                         Text("${next.label} ${formatMinutes(next.start)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("${durationText(until)} পর", color = p.gold, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Text("${durationText(until)} পর", color = p.heroAccent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
             }
@@ -384,10 +392,10 @@ private fun HomeHero(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val done = status?.todaySubmitted == true
                     Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (done) p.success.copy(alpha = 0.9f) else p.gold),
+                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (done) p.success.copy(alpha = 0.9f) else p.heroCta),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (done) Color.White else p.onGold, modifier = Modifier.size(22.dp))
+                        Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (done) Color.White else p.onHeroCta, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {

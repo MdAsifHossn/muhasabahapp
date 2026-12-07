@@ -25,6 +25,8 @@ data class Ayah(
     val arabic: String,
     val bangla: String = "",
     val audio: String = "",
+    /** Tajweed colouring of [arabic] (Uthmani or Indo-Pak): [start, end, rule] triples. */
+    val tajweed: List<Int> = emptyList(),
 )
 
 @Serializable

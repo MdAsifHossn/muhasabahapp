@@ -1,5 +1,6 @@
 package com.muhasabah.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,13 +38,28 @@ class MainActivity : ComponentActivity() {
         readUrl(intent)
         setContent {
             MuhasabahTheme {
-                AppRoot(pendingUrl = pendingUrl.value, onUrlHandled = { pendingUrl.value = null })
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    AppRoot(pendingUrl = pendingUrl.value, onUrlHandled = { pendingUrl.value = null })
+                    com.muhasabah.app.ui.common.ForbiddenGlow()
+                    com.muhasabah.app.ui.common.VolumeSparkle()
+                }
             }
         }
 
         // Needed for prayer reminders as well as push messages.
         askNotificationPermission()
         if (PushSetup.isConfigured(this)) PushSetup.start(this)
+    }
+
+    /** Volume keys: a little light effect (the volume still changes as usual). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when (event.keyCode) {
+                android.view.KeyEvent.KEYCODE_VOLUME_UP -> com.muhasabah.app.ui.common.AppEffects.volume.tryEmit(1)
+                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> com.muhasabah.app.ui.common.AppEffects.volume.tryEmit(-1)
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

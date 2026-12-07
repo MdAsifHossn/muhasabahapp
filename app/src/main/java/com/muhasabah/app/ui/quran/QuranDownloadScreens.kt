@@ -235,6 +235,9 @@ fun QuranDownloadsScreen() {
                 )
             }
 
+            item { Heading("অনুবাদ ও হাদীস", "Wi-Fi পেলে অ্যাপ নিজেই সব বাংলা অনুবাদ ও কুতুবে সিত্তাহ (প্রথমে বুখারী, তারপর মুসলিম…) নামিয়ে রাখে।") }
+            item { OfflineExtrasCard() }
+
             item {
                 Text(
                     if (stats == null) "" else "মোট ব্যবহার: ${sizeLabel(stats.totalBytes)} • ফোনে খালি: ${sizeLabel(stats.free)}",
@@ -288,6 +291,56 @@ fun QuranDownloadsScreen() {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("বাতিল") } },
         )
+    }
+}
+
+/** Translations + Kutub al-Sittah kept on the phone by OfflineContent. */
+@Composable
+private fun OfflineExtrasCard() {
+    val application = app()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val running by remember { com.muhasabah.app.data.OfflineContent.progress(context) }.collectAsState(null)
+    val waiting by remember { com.muhasabah.app.data.OfflineContent.isWaiting(context) }.collectAsState(false)
+    val rows by androidx.compose.runtime.produceState(emptyList<Triple<String, Int, Int>>(), running) {
+        value = withContext(Dispatchers.IO) {
+            val books = runCatching { application.catalog.hadithBooks().books }.getOrDefault(emptyList())
+            val tr = com.muhasabah.app.data.quran.QuranTranslations.all
+            listOf(Triple("বাংলা অনুবাদ", tr.count { com.muhasabah.app.data.quran.QuranTranslations.isOnPhone(context, it.id) }, tr.size)) +
+                com.muhasabah.app.data.OfflineContent.HADITH_BOOKS.map { id ->
+                    Triple(
+                        books.firstOrNull { it.id == id }?.nameBn ?: id,
+                        com.muhasabah.app.data.HadithOffline.count(id),
+                        runCatching { application.catalog.hadithSections(id).size }.getOrDefault(0),
+                    )
+                }
+        }
+    }
+    SectionCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { (name, done, total) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (total > 0 && done >= total) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = "ফোনে আছে", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("${bn(done)}/${bn(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            when {
+                running != null -> {
+                    val (label, done, total) = running!!
+                    Text("নামানো হচ্ছে: $label (${bn(done)}/${bn(total)})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    androidx.compose.material3.LinearProgressIndicator(progress = { if (total > 0) done.toFloat() / total else 0f }, modifier = Modifier.fillMaxWidth())
+                }
+                waiting -> Text("Wi-Fi পেলে নামানো শুরু হবে।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { com.muhasabah.app.data.OfflineContent.start(context, wifiOnly = true, replace = true) }) { Text("Wi-Fi-তে নামান") }
+                TextButton(onClick = { com.muhasabah.app.data.OfflineContent.start(context, wifiOnly = false, replace = true) }) { Text("মোবাইল ডেটাতেও") }
+            }
+        }
     }
 }
 

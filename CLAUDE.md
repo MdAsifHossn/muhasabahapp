@@ -1,11 +1,11 @@
-# মুহাসাবাহ — native Android app (Kotlin + Jetpack Compose)
+# আমলনামা — native Android app (Kotlin + Jetpack Compose)
 
 Fully native app for the site **https://amalnama.vercel.app** — no WebView. Every site page (Quran,
 hadith, dua, names, prayer, the whole logged-in dashboard, ustad/admin panels) is a Compose screen.
 The site has no JSON API for most pages, so the app reads the same React Server Components payload the
 site's pages use and calls the site's own server actions (see `data/site/`).
 
-- Package: `com.muhasabah.app` · App name: `মুহাসাবাহ`
+- Package: `com.muhasabah.app` · App name: `আমলনামা` (was মুহাসাবাহ; package, class names and the release file name `muhasabah.apk` stay — changing them breaks updates)
 - Web app source lives in `D:\Asif\muhasabah` (Next.js). **Read-only from here — never edit it.**
   All app behaviour must be done natively in this repo.
 - Brand colors: teal `#0f5257`, background `#f7f3ea`, dark `#0a1a1c`.
@@ -51,7 +51,7 @@ site's pages use and calls the site's own server actions (see `data/site/`).
   Mahram / salat-duas / juz data: from `D:\Asif\muhasabah` run
   `node_modules/.bin/tsx --tsconfig tsconfig.json D:/Asif/muhasabahapp/tools/export-pages-data.ts`
   (both only read the website repo and write here).
-- `resources/make-assets.mjs` — renders launcher icons, `app_logo`, `splash_icon` from `resources/logo.svg`
+- `resources/make-assets.mjs` — renders launcher icons (emblem only), `app_logo`, `splash_icon` (emblem + Bangla name) from `resources/logo-source.webp` (the owner's logo)
   (`npm run assets`).
 
 ## Commands (PowerShell, from repo root)

@@ -263,7 +263,7 @@ private fun Summary(data: StaffAmalnama, percent: Int, score: Double, max: Doubl
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(96.dp)) {
             CircularProgressIndicator(
                 progress = { percent / 100f }, modifier = Modifier.size(96.dp),
-                color = palette.gold, trackColor = palette.onHero.copy(alpha = 0.15f), strokeWidth = 9.dp,
+                color = palette.heroAccent, trackColor = palette.onHero.copy(alpha = 0.15f), strokeWidth = 9.dp,
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${bn(percent)}%", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -278,12 +278,12 @@ private fun Summary(data: StaffAmalnama, percent: Int, score: Double, max: Doubl
                 if (data.status == "LOCKED") add("লক করা")
                 if (data.meta.isExcused) add("ওজরের দিন")
             }
-            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = palette.gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = palette.heroAccent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text("${bn(doneCount)}/${bn(data.items.size)} আমল সম্পন্ন", color = palette.onHero, fontWeight = FontWeight.Bold)
             Text("পয়েন্ট ${bn(trimNum(score))}/${bn(trimNum(max))}", color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
             if (data.meta.hijriDate.isNotBlank()) Text(data.meta.hijriDate, color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
             if (data.meta.cycleLabel.isNotBlank()) Text(data.meta.cycleLabel, color = palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-            Text(statusLine(data, dirty), color = if (dirty) palette.gold else palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            Text(statusLine(data, dirty), color = if (dirty) palette.heroAccent else palette.onHero.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
         }
     }
     }

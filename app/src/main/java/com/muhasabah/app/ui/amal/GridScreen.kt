@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -136,23 +137,32 @@ fun AmalGridScreen(initialDays: String, initialMember: String?) {
             }
         }
     }
-    if (printing && shown != null) PrintSheet(shown, rangeLabel) { printing = false }
+    if (printing && shown != null) PrintSheet(shown, member) { printing = false }
 }
 
-/** প্রিন্ট / PDF: the khata exactly as shown (range or month) on A4 — a month fits on one page. */
+/** প্রিন্ট / PDF: A4 portrait amal khata — 7 / 14 / 30 days from any start date (empty days to fill by hand). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PrintSheet(grid: AmalGrid, rangeLabel: String, onDismiss: () -> Unit) {
+private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val site = app().site
     val scope = rememberCoroutineScope()
     val toast = rememberToast()
     var busy by remember { mutableStateOf(false) }
+    var days by rememberSaveable { mutableStateOf(7) }
+    val today = com.muhasabah.app.data.site.amalToday()
+    var start by rememberSaveable { mutableStateOf(today.minusDays(6).toString()) }
+    var picking by remember { mutableStateOf(false) }
+    val startDate = java.time.LocalDate.parse(start)
+    // Every saved day of this member (the shown window may not cover the chosen dates).
+    val all = rememberLoader(member) { parseAmalGrid(site.page(amalGridPath("all", member))) }.value
     fun make(then: (java.io.File) -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AmalPrint.build(context, grid, rangeLabel) }
+                val source = all?.takeIf { it.rows.isNotEmpty() } ?: grid
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AmalSheetPdf.build(context, source, startDate, days) }
                 then(file)
                 onDismiss()
             } catch (e: Exception) {
@@ -162,15 +172,33 @@ private fun PrintSheet(grid: AmalGrid, rangeLabel: String, onDismiss: () -> Unit
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("আমলনামা প্রিন্ট / PDF", style = MaterialTheme.typography.titleLarge)
+            Text("আমলনামা PDF (A4)", style = MaterialTheme.typography.titleLarge)
+            Text("কত দিনের ছক?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(7, 14, 30).forEachIndexed { i, n ->
+                    SegmentedButton(
+                        selected = days == n,
+                        // Keep a window that ends today when the length changes.
+                        onClick = { if (start == today.minusDays(days - 1L).toString()) start = today.minusDays(n - 1L).toString(); days = n },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 3),
+                    ) { Text("${bn(n)} দিন") }
+                }
+            }
+            Text("কোন দিন থেকে শুরু?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("${AmalSheetPdf.dateLabel(startDate)} — ${AmalSheetPdf.dateLabel(startDate.plusDays(days - 1L))}")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = start == today.minusDays(days - 1L).toString(), onClick = { start = today.minusDays(days - 1L).toString() }, label = { Text("আজ পর্যন্ত") })
+                FilterChip(selected = start == today.toString(), onClick = { start = today.toString() }, label = { Text("আজ থেকে (খালি ছক)") })
+            }
             Text(
-                "${grid.memberName} • $rangeLabel • ${bn(grid.columns.size)} দিন" +
-                    if (grid.columns.size > 31) " (প্রতি পৃষ্ঠায় ৩১ দিন)" else " (এক পৃষ্ঠায়)",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "যে দিনগুলোর আমল লেখা আছে সেগুলোতে ✓/✗ বসবে; বাকি ঘর খালি থাকবে — প্রিন্ট করে হাতে পূরণ করা যাবে।",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("অন্য সময়ের জন্য উপরে ৭ দিন / ৩০ দিন / মাস বেছে নিন।", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { make { AmalPrint.print(context, it, "আমলনামা ${grid.memberName}") } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { make { AmalPrint.print(context, it, "আমলনামা ${grid.memberName}", landscape = false) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Print, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("প্রিন্ট বা PDF সেভ")
@@ -178,10 +206,24 @@ private fun PrintSheet(grid: AmalGrid, rangeLabel: String, onDismiss: () -> Unit
             androidx.compose.material3.OutlinedButton(onClick = { make { AmalPrint.share(context, it) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Share, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("PDF শেয়ার করুন")
+                Text("PDF শেয়ার / ডাউনলোড")
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+    }
+    if (picking) {
+        val zone = java.time.ZoneOffset.UTC
+        val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = startDate.atStartOfDay(zone).toInstant().toEpochMilli())
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { start = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+                    picking = false
+                }) { Text("ঠিক আছে") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("বাতিল") } },
+        ) { androidx.compose.material3.DatePicker(state) }
     }
 }
 

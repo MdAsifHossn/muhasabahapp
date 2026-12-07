@@ -169,8 +169,8 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
 
     val surahs = rememberLoader(Unit) { application.catalog.surahs() }.value.orEmpty()
     val reciter = prefs.validReciter
-    val loader = rememberLoader(listOf(mode, currentId, reciter, prefs.script)) {
-        loadQuran(context, application.api, mode, currentId, reciter, prefs.script)
+    val loader = rememberLoader(listOf(mode, currentId, reciter, prefs.script, prefs.translation)) {
+        loadQuran(context, application, mode, currentId, reciter, prefs.script, prefs.translation)
     }
 
     val player = rememberAyahPlayer()
@@ -361,7 +361,7 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
         // Settings changes that re-lay the text keep the reader at the same ayah.
         if (settingsOpen) {
             QuranSettingsSheet(prefs, onChange = { next ->
-                if (next.view != prefs.view || next.script != prefs.script || next.validReciter != prefs.validReciter) {
+                if (next.view != prefs.view || next.script != prefs.script || next.validReciter != prefs.validReciter || next.translation != prefs.translation) {
                     controller.topAyahIndex()?.let { ayahs.getOrNull(it) }?.let { anchor = it.surahNumber to it.numberInSurah }
                 }
                 store.updatePrefs { next }
@@ -410,9 +410,12 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
  * Text comes from the Quran bundled in the APK (works offline, any reciter/script); the site API is
  * only a fallback should the bundle ever fail to load.
  */
-private suspend fun loadQuran(context: android.content.Context, api: com.muhasabah.app.data.ContentApi, mode: String, id: Int, reciter: String, script: String): QuranResponse {
+private suspend fun loadQuran(context: android.content.Context, application: com.muhasabah.app.MuhasabahApplication, mode: String, id: Int, reciter: String, script: String, translation: String): QuranResponse {
+    val api = application.api
     val response = try {
-        QuranBundle.load(context, mode, id, reciter, script)
+        // The chosen Bangla translation (downloaded once if needed; the bundled one otherwise).
+        val texts = com.muhasabah.app.data.quran.QuranTranslations.texts(context, application.http, translation)
+        QuranBundle.load(context, mode, id, reciter, script, texts)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -420,7 +423,11 @@ private suspend fun loadQuran(context: android.content.Context, api: com.muhasab
         api.quran(mode, id, reciter, script)
     }
     if (response.ayahs.isEmpty()) throw ApiException("আয়াত পাওয়া যায়নি")
-    return response.copy(ayahs = response.ayahs.map { it.copy(arabic = quranStripBismillah(it.arabic, it.surahNumber, it.numberInSurah)) })
+    return response.copy(ayahs = response.ayahs.map {
+        val arabic = quranStripBismillah(it.arabic, it.surahNumber, it.numberInSurah)
+        // Tajweed ranges index the text as bundled: drop them if the text had to change.
+        if (arabic == it.arabic) it else it.copy(arabic = arabic, tajweed = emptyList())
+    })
 }
 
 // ── List model ───────────────────────────────────────────────────────────
@@ -566,6 +573,8 @@ private fun ReaderList(
     val ayahs = controller.ayahs
     val arabicStyle = quranTextStyle(script, prefs.arabicPx)
     val gold = readerGold(prefs.theme)
+    val tajweedOn = prefs.tajweed
+    val dark = readerIsDark()
     val bookmarkKeys = store.bookmarks.mapTo(HashSet()) { it.surah to it.ayah }
     val density = LocalDensity.current
     controller.chunkPadPx = with(density) { 6.dp.roundToPx() }
@@ -594,6 +603,8 @@ private fun ReaderList(
                             banglaPx = prefs.banglaPx,
                             bookmarked = (ayah.surahNumber to ayah.numberInSurah) in bookmarkKeys,
                             gold = gold,
+                            tajweed = tajweedOn,
+                            dark = dark,
                             onPlay = { player.toggle(row.index) },
                             onBookmark = { onBookmark(row.index) },
                             onTafsir = { onTafsir(row.index) },
@@ -601,7 +612,7 @@ private fun ReaderList(
                         )
                     }
                 }
-                is ReaderRow.Chunk -> MushafChunk(controller, rowIndex, row, arabicStyle, gold, player.playingIndex, onAction)
+                is ReaderRow.Chunk -> MushafChunk(controller, rowIndex, row, arabicStyle, gold, tajweedOn, dark, player.playingIndex, onAction)
                 ReaderRow.Footer -> PrevNext(mode, id, maxId, surahs, onSwitch)
             }
         }
@@ -665,8 +676,8 @@ internal fun HeroPill(text: String) {
 }
 
 /** Arabic text + the traditional end-of-ayah rosette. */
-private fun ayahWithEnd(arabic: String, number: Int, gold: Color): AnnotatedString = buildAnnotatedString {
-    append(arabic)
+private fun ayahWithEnd(arabic: String, number: Int, gold: Color, tajweed: List<Int>, dark: Boolean): AnnotatedString = buildAnnotatedString {
+    appendTajweed(arabic, tajweed, dark)
     withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(" ۝" + quranArabicDigits(number)) }
 }
 
@@ -680,6 +691,8 @@ private fun AyahCard(
     banglaPx: Int,
     bookmarked: Boolean,
     gold: Color,
+    tajweed: Boolean,
+    dark: Boolean,
     onPlay: () -> Unit,
     onBookmark: () -> Unit,
     onTafsir: () -> Unit,
@@ -720,7 +733,9 @@ private fun AyahCard(
                 IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreHoriz, contentDescription = "আরও অপশন", tint = scheme.onSurfaceVariant) }
             }
             Column(Modifier.padding(end = 8.dp)) {
-                val text = remember(ayah.arabic, ayah.numberInSurah, gold) { ayahWithEnd(ayah.arabic, ayah.numberInSurah, gold) }
+                val text = remember(ayah.arabic, ayah.numberInSurah, gold, tajweed, dark) {
+                    ayahWithEnd(ayah.arabic, ayah.numberInSurah, gold, if (tajweed) ayah.tajweed else emptyList(), dark)
+                }
                 androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Text(text, style = arabicStyle, color = scheme.onSurface, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
@@ -755,18 +770,18 @@ private fun BanglaRow(ayah: Ayah, active: Boolean, banglaPx: Int, onClick: () ->
 
 /** Continuous Arabic, one mushaf page per block; tap an ayah for its actions. */
 @Composable
-private fun MushafChunk(controller: ReaderController, rowIndex: Int, chunk: ReaderRow.Chunk, style: TextStyle, gold: Color, playingIndex: Int, onAction: (Int) -> Unit) {
+private fun MushafChunk(controller: ReaderController, rowIndex: Int, chunk: ReaderRow.Chunk, style: TextStyle, gold: Color, tajweed: Boolean, dark: Boolean, playingIndex: Int, onAction: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val highlight = scheme.primaryContainer
     val activeHere = if (playingIndex in chunk.from..chunk.to) playingIndex else -1
-    val text = remember(chunk, controller, gold, highlight, activeHere) {
+    val text = remember(chunk, controller, gold, highlight, activeHere, tajweed, dark) {
         val st = IntArray(chunk.to - chunk.from + 1)
         val s = buildAnnotatedString {
             for (i in chunk.from..chunk.to) {
                 val a = controller.ayahs[i]
                 val start = length
                 st[i - chunk.from] = start
-                append(a.arabic)
+                appendTajweed(a.arabic, if (tajweed) a.tajweed else emptyList(), dark)
                 withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(" ۝" + quranArabicDigits(a.numberInSurah)) }
                 if (i == activeHere) addStyle(SpanStyle(background = highlight), start, length)
                 append(" ")

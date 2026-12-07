@@ -141,7 +141,7 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
                         if (data.dateLine.isNotBlank()) Text(data.dateLine, color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("${bn(submittedToday.size)}/${bn(visible.size)}", color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text("${bn(submittedToday.size)}/${bn(visible.size)}", color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("আজ জমা দিয়েছেন", color = palette.onHeroMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -149,7 +149,7 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { share },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
-                    color = palette.gold,
+                    color = palette.heroAccent,
                     trackColor = palette.onHero.copy(alpha = 0.15f),
                 )
             }

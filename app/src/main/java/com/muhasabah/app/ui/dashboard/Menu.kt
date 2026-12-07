@@ -57,21 +57,28 @@ fun menuGroups(role: String): List<MenuGroup> {
             MenuItem("কুরআন ডাউনলোড", "/dashboard/offline", Icons.Rounded.WifiOff, "ডাউনলোড"),
             MenuItem("হিজরি ক্যালেন্ডার", "/calendar", Icons.Rounded.CalendarMonth, "ক্যালেন্ডার"),
         )))
-        add(MenuGroup("যোগাযোগ", listOf(MenuItem("গ্রুপ চ্যাট", "/dashboard/groups", Icons.Rounded.Groups))))
-        add(MenuGroup("অ্যাকাউন্ট", listOf(MenuItem("সেটিংস ও থিম", "/dashboard/settings", Icons.Rounded.Palette, "সেটিংস"))))
-        if (!staff) add(MenuGroup("উস্তাদজি", listOf(
+        // No one-item sections: chat and settings join the communication group (each named for easy finding).
+        val chat = MenuItem("গ্রুপ চ্যাট", "/dashboard/groups", Icons.Rounded.Groups, "গ্রুপ")
+        val settings = MenuItem("সেটিংস ও থিম", "/dashboard/settings", Icons.Rounded.Palette, "সেটিংস")
+        if (!staff) add(MenuGroup("উস্তাদজি, যোগাযোগ ও সেটিংস", listOf(
             MenuItem("উস্তাদজিকে বার্তা", "/dashboard/messages", Icons.Rounded.Forum, "বার্তা"),
             MenuItem("নোটিশ", "/dashboard/notices", Icons.Rounded.Campaign),
             MenuItem("উস্তাদজির মতামত", "/dashboard/reviews", Icons.Rounded.RateReview, "রিভিউ"),
             MenuItem("সবার অবস্থান (লিডারবোর্ড)", "/dashboard/leaderboard", Icons.Rounded.EmojiEvents, "লিডারবোর্ড"),
+            chat,
+            settings,
+        )))
+        if (staff) add(MenuGroup("যোগাযোগ ও সেটিংস", listOf(
+            MenuItem("সদস্যদের বার্তা", "/dashboard/ustad/messages", Icons.Rounded.Inbox, "বার্তা"),
+            MenuItem("নোটিশ দিন", "/dashboard/ustad/notices", Icons.Rounded.Campaign, "নোটিশ"),
+            MenuItem("মতামত লিখুন", "/dashboard/ustad/reviews", Icons.Rounded.RateReview, "রিভিউ"),
+            chat,
+            settings,
         )))
         if (staff) add(MenuGroup("উস্তাদ প্যানেল", listOf(
             MenuItem("সারসংক্ষেপ", "/dashboard/admin", Icons.Rounded.AdminPanelSettings),
             MenuItem("সদস্যদের আজকের অবস্থা", "/dashboard/ustad", Icons.Rounded.SupervisorAccount, "সদস্যরা"),
             MenuItem("লিডারবোর্ড (সবার অবস্থান)", "/dashboard/leaderboard", Icons.Rounded.EmojiEvents, "লিডারবোর্ড"),
-            MenuItem("সদস্যদের বার্তা", "/dashboard/ustad/messages", Icons.Rounded.Inbox, "বার্তা"),
-            MenuItem("মতামত লিখুন", "/dashboard/ustad/reviews", Icons.Rounded.RateReview, "রিভিউ"),
-            MenuItem("নোটিশ দিন", "/dashboard/ustad/notices", Icons.Rounded.Campaign, "নোটিশ"),
             MenuItem("আমলের তালিকা", "/dashboard/amal-items", Icons.Rounded.Checklist, "আমল তালিকা"),
             MenuItem("ব্যবহারকারী ব্যবস্থাপনা", "/dashboard/admin/members", Icons.Rounded.Groups, "ব্যবহারকারী"),
             MenuItem("সাইটের চেহারা (গ্লোবাল)", "/dashboard/admin/appearance", Icons.Rounded.Palette, "সাইটের থিম"),

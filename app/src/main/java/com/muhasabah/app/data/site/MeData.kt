@@ -312,70 +312,93 @@ data class MeTheme(
     val id: String, val name: String, val dark: Boolean, val group: String, val bg: Long, val card: Long, val primary: Long, val accent: Long,
     /** Optional overrides (themes.ts `fg`, `onPrimary`, `mono`). */
     val fg: Long? = null, val onPrimary: Long? = null, val mono: Boolean = false,
+    /** "Cute 3D soft" look: rounder corners, candy gradient hero, puffier shadows. */
+    val soft: Boolean = false,
 )
 
 private fun th(id: String, name: String, mode: String, group: String, bg: Long, card: Long, primary: Long, accent: Long) =
     MeTheme(id, name, mode == "dark", group, bg or 0xFF000000, card or 0xFF000000, primary or 0xFF000000, accent or 0xFF000000)
 
+private fun cute(id: String, name: String, mode: String, bg: Long, card: Long, primary: Long, accent: Long) =
+    th(id, name, mode, "cute", bg, card, primary, accent).copy(soft = true)
+
+/**
+ * Theme ids match the website's (lib/themes.ts) so a site theme id still resolves, but the app's
+ * colours are its own: dark themes sit on a near-black background, and accents are no longer gold
+ * (only the themes named after gold/sand keep it).
+ */
 val ME_THEMES: List<MeTheme> = listOf(
-    th("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "dark", "mono", 0x000000, 0x050505, 0xffffff, 0xbdbdbd).copy(fg = 0xFFF5F5F5, onPrimary = 0xFF000000, mono = true),
+    th("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "dark", "mono", 0x000000, 0x0a0a0a, 0xffffff, 0xbdbdbd).copy(fg = 0xFFF5F5F5, onPrimary = 0xFF000000, mono = true),
     th("mono-light", "হোয়াইট — সম্পূর্ণ সাদা", "light", "mono", 0xffffff, 0xffffff, 0x0a0a0a, 0x4a4a4a).copy(fg = 0xFF0A0A0A, onPrimary = 0xFFFFFFFF, mono = true),
-    th("noor-dark", "নূর (ডিফল্ট)", "dark", "dark", 0x0a1a1c, 0x102427, 0x5fc4c0, 0xf4f1ea),
-    th("midnight-blue", "মধ্যরাতের নীল", "dark", "dark", 0x0b1020, 0x121a30, 0x6ea8ff, 0xf2c96b),
-    th("emerald-night", "পান্না রাত", "dark", "dark", 0x07130f, 0x0d1f19, 0x3ddc97, 0xe8c468),
-    th("royal-purple", "রাজকীয় বেগুনি", "dark", "dark", 0x120b1f, 0x1b1230, 0xb794f6, 0xf6c177),
-    th("crimson-night", "রক্তিম রাত", "dark", "dark", 0x1a0b0f, 0x261319, 0xff6b81, 0xf4c06a),
-    th("amber-dusk", "সন্ধ্যার অ্যাম্বার", "dark", "dark", 0x17110a, 0x231a10, 0xffb347, 0x7fd6c2),
-    th("ocean-deep", "গভীর সাগর", "dark", "dark", 0x061a24, 0x0b2735, 0x38bdf8, 0xfbbf24),
-    th("forest-night", "বনের রাত", "dark", "dark", 0x0a140b, 0x111f13, 0x7bd88f, 0xe6c86e),
-    th("rose-noir", "গোলাপি নোয়ার", "dark", "dark", 0x1a0d17, 0x26141f, 0xf472b6, 0xfcd34d),
-    th("slate-steel", "ইস্পাত ধূসর", "dark", "dark", 0x0f1216, 0x171c22, 0x8aa4c8, 0xe2b55a),
-    th("copper-dark", "তামার আভা", "dark", "dark", 0x160e0a, 0x22150f, 0xe8946a, 0x8bd3c7),
-    th("teal-coral", "টিল ও প্রবাল", "dark", "dark", 0x071a1a, 0x0d2a2a, 0x2dd4bf, 0xff8f70),
-    th("indigo-gold", "ইন্ডিগো ও সোনা", "dark", "dark", 0x0c0f26, 0x141a3a, 0x818cf8, 0xfbbf24),
-    th("mocha", "মোকা", "dark", "dark", 0x14100d, 0x1f1813, 0xd4a373, 0xa3c9a8),
-    th("aurora", "অরোরা", "dark", "dark", 0x08121c, 0x0f1d2b, 0x5eead4, 0xc084fc),
-    th("noor-light", "নূর (ডিফল্ট)", "light", "light", 0xeef5f2, 0xffffff, 0x0f5257, 0xa5761a),
-    th("ivory-sand", "হাতির দাঁত ও বালি", "light", "light", 0xf8f3e8, 0xfffdf8, 0x7c4a12, 0x1f7a6d),
-    th("sky-blue", "আকাশি", "light", "light", 0xeef5fc, 0xffffff, 0x1d5fb8, 0xe0912f),
+
+    cute("cotton-candy", "কটন ক্যান্ডি", "light", 0xfdf2f8, 0xffffff, 0xec4899, 0x8b5cf6),
+    cute("bubble-mint", "বাবল মিন্ট", "light", 0xecfdf5, 0xffffff, 0x10b981, 0x38bdf8),
+    cute("sky-candy", "আকাশ ক্যান্ডি", "light", 0xeef2ff, 0xffffff, 0x6366f1, 0x22d3ee),
+    cute("peach-puff", "পীচ পাফ", "light", 0xfff4ed, 0xffffff, 0xf97362, 0xf472b6),
+    cute("lilac-dream", "লাইলাক স্বপ্ন", "light", 0xf5f3ff, 0xffffff, 0x8b5cf6, 0xf472b6),
+    cute("galaxy", "গ্যালাক্সি", "dark", 0x06051a, 0x100e28, 0xa78bfa, 0x22d3ee),
+    cute("night-sakura", "রাতের সাকুরা", "dark", 0x0d0610, 0x1a0e1d, 0xf9a8d4, 0xa78bfa),
+    cute("jelly-ocean", "জেলি সাগর", "dark", 0x03101a, 0x0a1c2b, 0x2dd4bf, 0xf472b6),
+
+    th("noor-dark", "নূর", "dark", "dark", 0x060a0b, 0x0e1516, 0x5fc4c0, 0xa78bfa),
+    th("midnight-blue", "মধ্যরাতের নীল", "dark", "dark", 0x05080f, 0x0d1322, 0x6ea8ff, 0xf472b6),
+    th("emerald-night", "পান্না রাত", "dark", "dark", 0x040a07, 0x0b1611, 0x3ddc97, 0x67e8f9),
+    th("royal-purple", "রাজকীয় বেগুনি", "dark", "dark", 0x0a0612, 0x140d22, 0xb794f6, 0xf9a8d4),
+    th("crimson-night", "রক্তিম রাত", "dark", "dark", 0x0d0608, 0x190d11, 0xff6b81, 0x93c5fd),
+    th("amber-dusk", "সন্ধ্যার কমলা", "dark", "dark", 0x0d0906, 0x18120c, 0xff9f5a, 0x7fd6c2),
+    th("ocean-deep", "গভীর সাগর", "dark", "dark", 0x031017, 0x0a1c27, 0x38bdf8, 0x34d399),
+    th("forest-night", "বনের রাত", "dark", "dark", 0x050b06, 0x0d180f, 0x7bd88f, 0x93c5fd),
+    th("rose-noir", "গোলাপি নোয়ার", "dark", "dark", 0x0e070c, 0x1a0e17, 0xf472b6, 0xc4b5fd),
+    th("slate-steel", "ইস্পাত ধূসর", "dark", "dark", 0x08090b, 0x121519, 0x8aa4c8, 0x5eead4),
+    th("copper-dark", "তামার আভা", "dark", "dark", 0x0d0806, 0x19110c, 0xe8946a, 0x8bd3c7),
+    th("teal-coral", "টিল ও প্রবাল", "dark", "dark", 0x041010, 0x0a1e1e, 0x2dd4bf, 0xff8f70),
+    th("indigo-gold", "ইন্ডিগো ও গোলাপি", "dark", "dark", 0x070917, 0x10142c, 0x818cf8, 0xf0abfc),
+    th("mocha", "মোকা", "dark", "dark", 0x0c0a08, 0x18130f, 0xd4a373, 0xa3c9a8),
+    th("aurora", "অরোরা", "dark", "dark", 0x040a10, 0x0c1520, 0x5eead4, 0xc084fc),
+
+    th("noor-light", "নূর", "light", "light", 0xeef5f2, 0xffffff, 0x0f5257, 0xe0607e),
+    th("ivory-sand", "হাতির দাঁত", "light", "light", 0xf8f5ee, 0xfffdf8, 0x7c4a12, 0x1f7a6d),
+    th("sky-blue", "আকাশি", "light", "light", 0xeef5fc, 0xffffff, 0x1d5fb8, 0x8b5cf6),
     th("rose-petal", "গোলাপ পাপড়ি", "light", "light", 0xfdf0f3, 0xffffff, 0xb8324f, 0x3a8f7e),
-    th("lavender", "ল্যাভেন্ডার", "light", "light", 0xf3effb, 0xffffff, 0x6a44c2, 0xd89a2b),
-    th("mint-fresh", "পুদিনা সতেজ", "light", "light", 0xeaf7f0, 0xffffff, 0x17795a, 0xd6862a),
+    th("lavender", "ল্যাভেন্ডার", "light", "light", 0xf3effb, 0xffffff, 0x6a44c2, 0xec4899),
+    th("mint-fresh", "পুদিনা সতেজ", "light", "light", 0xeaf7f0, 0xffffff, 0x17795a, 0x0ea5e9),
     th("peach", "পীচ", "light", "light", 0xfff1e8, 0xffffff, 0xc2562a, 0x2b7f8f),
-    th("lemon-zest", "লেবুর রস", "light", "light", 0xfbf9e6, 0xfffef5, 0x6d7a12, 0xb5562b),
-    th("ocean-mist", "সাগর কুয়াশা", "light", "light", 0xeaf3f6, 0xffffff, 0x0e6b8a, 0xc25b3a),
-    th("sunrise", "সূর্যোদয়", "light", "light", 0xfff4e0, 0xfffaf0, 0xb8560f, 0x2a6f97),
+    th("lemon-zest", "লেবুর রস", "light", "light", 0xf6f9e6, 0xfdfff5, 0x5f7a12, 0xe0607e),
+    th("ocean-mist", "সাগর কুয়াশা", "light", "light", 0xeaf3f6, 0xffffff, 0x0e6b8a, 0xe0607e),
+    th("sunrise", "সূর্যোদয়", "light", "light", 0xfff4ec, 0xfffaf6, 0xc2410c, 0x2a6f97),
     th("lilac-rose", "লিলাক গোলাপ", "light", "light", 0xf8eef7, 0xffffff, 0x9d2f7f, 0x2f8f6f),
-    th("pistachio", "পেস্তা", "light", "light", 0xf1f6e4, 0xfdfff6, 0x4f7a1f, 0xb8651f),
-    th("denim", "ডেনিম", "light", "light", 0xeef1f7, 0xffffff, 0x2f4a8a, 0xd18b2a),
+    th("pistachio", "পেস্তা", "light", "light", 0xf1f6e4, 0xfdfff6, 0x4f7a1f, 0x0ea5e9),
+    th("denim", "ডেনিম", "light", "light", 0xeef1f7, 0xffffff, 0x2f4a8a, 0xf97362),
     th("sand-dune", "বালিয়াড়ি", "light", "light", 0xf6efe4, 0xfffbf3, 0x9a6b2f, 0x2a7a6a),
     th("cherry-blossom", "চেরি ফুল", "light", "light", 0xfdf2f5, 0xffffff, 0xc23a63, 0x5a7fb8),
-    th("desert-gold", "মরুর সোনা", "dark", "special", 0x1a1408, 0x271d0c, 0xf5c04a, 0xe07b5a),
-    th("neon-cyber", "নিয়ন সাইবার", "dark", "special", 0x070712, 0x101024, 0x00e5ff, 0xff2bd6),
-    th("oasis", "মরুদ্যান", "light", "special", 0xf2efe0, 0xfffdf2, 0x1b6b4a, 0xd4932a),
-    th("royal-navy", "রয়্যাল নেভি", "dark", "special", 0x060d1f, 0x0d1830, 0xd9b45a, 0x4aa3ff).copy(onPrimary = 0xFF1A1305),
-    th("dusk", "গোধূলি", "dark", "special", 0x140c1c, 0x20132b, 0xff8a5c, 0xc77dff),
+
+    th("desert-gold", "মরুর সোনা", "dark", "special", 0x0d0a04, 0x1a1409, 0xf5c04a, 0xe07b5a),
+    th("neon-cyber", "নিয়ন সাইবার", "dark", "special", 0x04040c, 0x0c0c1e, 0x00e5ff, 0xff2bd6),
+    th("oasis", "মরুদ্যান", "light", "special", 0xeef5ea, 0xfdfff8, 0x1b6b4a, 0xe07a5f),
+    th("royal-navy", "রয়্যাল নেভি", "dark", "special", 0x040916, 0x0b142a, 0x7dd3fc, 0xf0abfc),
+    th("dusk", "গোধূলি", "dark", "special", 0x0d0812, 0x190f22, 0xff8a5c, 0xc77dff),
     th("ice", "বরফ নীল", "light", "special", 0xf0f8ff, 0xffffff, 0x0b5fa5, 0x7b61ff),
-    th("moonlight", "চন্দ্রালোক", "dark", "special", 0x0e1218, 0x171d26, 0xcbd5e1, 0xfcd34d).copy(onPrimary = 0xFF0B1016),
+    th("moonlight", "চন্দ্রালোক", "dark", "special", 0x090c11, 0x131820, 0xcbd5e1, 0xa5b4fc).copy(onPrimary = 0xFF0B1016),
     th("ink-paper", "কাঠ ও কালি", "light", "special", 0xf4f1ea, 0xfffdf8, 0x2b2b2b, 0xb3402a),
-    th("lava", "লাভা", "dark", "special", 0x140808, 0x211010, 0xff5a36, 0xffc247),
+    th("lava", "লাভা", "dark", "special", 0x0d0505, 0x1a0c0c, 0xff5a36, 0xff8fab),
     th("spring", "বসন্ত", "light", "special", 0xf1faf0, 0xffffff, 0x2e8b3a, 0xe0689b),
 )
 
 val ME_THEME_GROUPS = listOf(
-    Triple("mono", "ব্ল্যাক অ্যান্ড হোয়াইট", "সম্পূর্ণ কালো ও সম্পূর্ণ সাদা — গ্রেডিয়েন্ট ছাড়া"),
-    Triple("dark", "ডার্ক থিম", "রাতে পড়ার জন্য — ১৫টি"),
-    Triple("light", "লাইট থিম", "দিনের আলোয় — ১৫টি"),
-    Triple("special", "বিশেষ থিম", "আলাদা মেজাজের ১০টি"),
+    Triple("cute", "কিউট ৩ডি থিম", "নরম রং, গোল কোণা"),
+    Triple("dark", "ডার্ক থিম", "আসল কালো পটভূমি"),
+    Triple("light", "লাইট থিম", "দিনের আলোয়"),
+    Triple("special", "বিশেষ থিম", "আলাদা মেজাজের"),
+    Triple("mono", "সাদা-কালো", "গ্রেডিয়েন্ট ছাড়া"),
 )
 
 val ME_RECOMMENDED_THEMES = listOf(
-    "noor-dark" to "ডিফল্ট — চোখে আরামদায়ক গাঢ় সবুজাভ নীল",
-    "midnight-blue" to "রাতে পড়ার জন্য সেরা, নীল ও সোনালি বাটন",
-    "emerald-night" to "পান্না সবুজ — ইসলামী পরিবেশের সাথে মানানসই",
-    "noor-light" to "দিনের আলোয় পরিষ্কার ও পেশাদার চেহারা",
-    "sky-blue" to "হালকা আকাশি — সতেজ ও আধুনিক",
-    "ivory-sand" to "বইয়ের পাতার মতো উষ্ণ, দীর্ঘ পাঠে আরাম",
+    "galaxy" to "রাতে সুন্দর, বেগুনি ও নীল",
+    "cotton-candy" to "হালকা গোলাপি, কিউট",
+    "noor-dark" to "ব্র্যান্ডের সবুজাভ নীল, আসল কালো",
+    "bubble-mint" to "সতেজ পুদিনা সবুজ",
+    "midnight-blue" to "রাতে পড়ার জন্য আরামদায়ক",
+    "sky-blue" to "দিনের আলোয় পরিষ্কার",
 )
 
 /** The site-wide theme Ustadhji set (MyTheme's `siteTheme` prop). */

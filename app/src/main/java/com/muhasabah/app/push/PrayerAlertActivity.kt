@@ -10,6 +10,29 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +65,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.muhasabah.app.MainActivity
 import com.muhasabah.app.ui.theme.MuhasabahTheme
-import com.muhasabah.app.ui.theme.heroBrush
 import com.muhasabah.app.ui.theme.palette
 import java.time.Instant
 import java.time.ZoneId
@@ -135,37 +157,106 @@ private fun AlertScreen(kind: PrayerAlarms.Kind, title: String, message: String,
         PrayerAlarms.Kind.SPECIAL -> Icons.Rounded.NightsStay to "বিশেষ দিন"
         PrayerAlarms.Kind.DAILY -> Icons.Rounded.EditNote to "আমলনামা"
     }
-    val accent = if (kind == PrayerAlarms.Kind.FORBIDDEN) p.danger else p.gold
-    Box(Modifier.fillMaxSize().background(heroBrush)) {
+    // Each kind has its own mood: forbidden red, waqt the theme colours, special violet, daily green.
+    val (main, second) = when (kind) {
+        PrayerAlarms.Kind.FORBIDDEN -> p.danger to p.orange
+        PrayerAlarms.Kind.WAQT -> p.glowA to p.glowB
+        PrayerAlarms.Kind.SPECIAL -> p.violet to p.female
+        PrayerAlarms.Kind.DAILY -> p.success to p.info
+    }
+    val deep = lerp(main, Color.Black, 0.86f)
+    val mid = lerp(main, Color.Black, 0.62f)
+    val ink = Color.White
+
+    val motion = rememberInfiniteTransition(label = "alert")
+    val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    val turn by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(40000, easing = LinearEasing)), label = "turn")
+    val ring by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "ring")
+    val float by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "float")
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(mid, deep, Color.Black)))) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val a = Offset(w * (0.15f + 0.7f * drift), h * 0.18f)
+            drawCircle(Brush.radialGradient(listOf(main.copy(alpha = 0.55f), Color.Transparent), a, w * 0.8f), w * 0.8f, a)
+            val b = Offset(w * (0.85f - 0.6f * drift), h * 0.86f)
+            drawCircle(Brush.radialGradient(listOf(second.copy(alpha = 0.40f), Color.Transparent), b, w * 0.75f), w * 0.75f, b)
+            // Big turning eight-point star behind the icon.
+            val c = Offset(w / 2f, h * 0.42f)
+            val r = w * 0.48f
+            val start = Math.toRadians(turn.toDouble())
+            for (k in 0..1) {
+                val path = Path()
+                for (i in 0..3) {
+                    val ang = (start + PI / 4 * k + PI / 2 * i).toFloat()
+                    val pt = Offset(c.x + r * cos(ang), c.y + r * sin(ang))
+                    if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                }
+                path.close()
+                drawPath(path, Color.White.copy(alpha = 0.07f), style = Stroke(width = 2.dp.toPx()))
+            }
+            // Rising specks of light.
+            for (i in 0 until 18) {
+                val x = w * ((i * 0.6180339f) % 1f)
+                val y = h * (1f - ((float + i * 0.137f) % 1f))
+                val rr = (1.5f + (i % 4)).dp.toPx()
+                drawCircle(if (i % 2 == 0) main else second, rr, Offset(x, y), alpha = 0.25f + 0.35f * ((i % 3) / 2f))
+            }
+        }
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 24.dp)
+                .graphicsLayer { alpha = shown.value; translationY = (1f - shown.value) * 40.dp.toPx() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(label, color = p.onHeroMuted, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Text(time, color = p.onHero, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(28.dp))
-            Box(Modifier.size(96.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(52.dp))
+            Text(
+                label,
+                color = ink,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(main.copy(alpha = 0.28f))
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(time, color = ink, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(26.dp))
+            Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    for (i in 0..2) {
+                        val k = (ring + i / 3f) % 1f
+                        drawCircle(main, radius = size.minDimension * (0.28f + 0.22f * k), alpha = 0.5f * (1f - k), style = Stroke(width = 3.dp.toPx()))
+                    }
+                }
+                Box(
+                    Modifier.size(104.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(lerp(main, Color.White, 0.25f), main, lerp(main, second, 0.6f))))
+                        .border(2.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(54.dp))
+                }
             }
-            Spacer(Modifier.height(24.dp))
-            Text(title, color = p.onHero, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(22.dp))
+            Text(title, color = ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Text(message, color = p.onHeroMuted, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(48.dp))
+            Text(message, color = ink.copy(alpha = 0.82f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(44.dp))
             Button(
                 onClick = onClose,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = lerp(main, Color.Black, 0.45f)),
             ) { Text("ঠিক আছে", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = p.onHero),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
             ) { Text("অ্যাপে দেখুন") }
         }
     }

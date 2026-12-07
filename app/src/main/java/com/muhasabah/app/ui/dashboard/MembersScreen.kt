@@ -126,13 +126,13 @@ private fun MembersBody(members: List<StaffBoardMember>, onPick: (StaffBoardMemb
                         Text("আজকের জমা", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
                         Text("সদস্যদের আমলনামা", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
-                    Text("${bn(done)}/${bn(visible.size)}", color = palette.gold, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("${bn(done)}/${bn(visible.size)}", color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(12.dp))
                 LinearProgressIndicator(
                     progress = { if (visible.isEmpty()) 0f else done.toFloat() / visible.size },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                    color = palette.gold,
+                    color = palette.heroAccent,
                     trackColor = palette.onHero.copy(alpha = 0.15f),
                     drawStopIndicator = {},
                 )

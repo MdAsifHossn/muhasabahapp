@@ -43,6 +43,14 @@ private val Type = Typography().let { t ->
 }
 
 /** Restrained corners: cards 12–14 dp, never pill-shaped panels. */
+private val SoftShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
@@ -52,7 +60,7 @@ private val AppShapes = Shapes(
 )
 
 /** The app's own defaults when no theme is chosen: a true dark (near-black + white text) and the site's light. */
-private val APP_DARK = MeTheme("app-dark", "ডার্ক", true, "dark", 0xFF0A0D0E, 0xFF14191A, 0xFF5FC4C0, 0xFFE6C878)
+private val APP_DARK = MeTheme("app-dark", "ডার্ক", true, "dark", 0xFF050708, 0xFF0E1314, 0xFF5FC4C0, 0xFFA78BFA)
 private val APP_LIGHT = ME_THEMES.first { it.id == "noor-light" }
 
 private fun c(v: Long) = Color(v)
@@ -119,18 +127,41 @@ fun themeColors(t: MeTheme): Pair<ColorScheme, AppPalette> {
         scrim = Color.Black,
     )
 
+    // Hero card. Dark: stays near-black with only a tint of the theme (a true dark mode).
+    // Light: the theme colour itself, drifting toward the accent. Cute: a candy gradient.
     val hero1: Color
     val hero2: Color
     val hero3: Color
-    if (t.mono) {
-        val flat = if (dark) Color(0xFF141414) else Color(0xFF0A0A0A)
-        hero1 = flat; hero2 = flat; hero3 = flat
-    } else {
-        hero1 = mix(night, primary, if (dark) 0.26f else 0.70f)
-        hero2 = mix(night, primary, if (dark) 0.42f else 0.82f)
-        hero3 = if (dark) mix(night, primary, 0.58f) else mix(Color.White, primary, 0.94f)
+    when {
+        t.mono -> {
+            val flat = if (dark) Color(0xFF111111) else Color(0xFF0A0A0A)
+            hero1 = flat; hero2 = flat; hero3 = flat
+        }
+        t.soft && dark -> {
+            hero1 = mix(card, primary, 0.30f); hero2 = mix(card, mix(primary, accent, 0.5f), 0.28f); hero3 = mix(card, accent, 0.30f)
+        }
+        t.soft -> {
+            hero1 = mix(primary, Color.White, 0.06f); hero2 = mix(primary, accent, 0.5f); hero3 = mix(accent, Color.White, 0.04f)
+        }
+        dark -> {
+            hero1 = mix(card, primary, 0.10f); hero2 = mix(card, primary, 0.17f); hero3 = mix(card, accent, 0.16f)
+        }
+        else -> {
+            hero1 = mix(night, primary, 0.84f); hero2 = primary; hero3 = mix(primary, accent, 0.34f)
+        }
     }
-    val onHero = Color(0xFFF6F8F6)
+    val heroLight = hero2.luminance() > 0.45f
+    val onHero = if (heroLight) Color(0xFF15121F) else Color(0xFFF6F8F6)
+    val ctaOnHero = when {
+        t.mono -> if (dark) Color.White else Color.White
+        t.soft && !dark -> Color.White
+        dark -> primary
+        else -> if (accent.luminance() > 0.6f) Color.White else accent
+    }
+    val ctaInk = when {
+        t.soft && !dark -> primary
+        else -> inkOn(ctaOnHero)
+    }
     val grey = if (dark) Color(0xFFE0E0E0) else Color(0xFF222222)
     val status = if (dark) DarkPalette else LightPalette
     val palette = AppPalette(
@@ -139,8 +170,8 @@ fun themeColors(t: MeTheme): Pair<ColorScheme, AppPalette> {
         heroMid = hero2,
         heroEnd = hero3,
         onHero = onHero,
-        onHeroMuted = mix(hero2, Color.White, 0.72f),
-        heroGlass = Color.White.copy(alpha = 0.10f),
+        onHeroMuted = onHero.copy(alpha = 0.74f),
+        heroGlass = if (heroLight) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = if (dark) 0.07f else 0.14f),
         gold = accent,
         onGold = inkOn(accent),
         goldSoft = accentSoft,
@@ -152,6 +183,17 @@ fun themeColors(t: MeTheme): Pair<ColorScheme, AppPalette> {
         neutral = status.neutral,
         violet = if (t.mono) grey else status.violet,
         orange = if (t.mono) grey else status.orange,
+        heroCta = ctaOnHero,
+        heroAccent = when {
+            t.mono -> Color.White
+            dark -> mix(accent, Color.White, 0.15f)
+            t.soft -> mix(accent, Color.White, 0.78f)
+            else -> mix(accent, Color.White, 0.55f)
+        },
+        onHeroCta = ctaInk,
+        glowA = if (t.mono) Color.White else primary,
+        glowB = if (t.mono) Color.White else accent,
+        soft = t.soft,
     )
     return scheme to palette
 }
@@ -181,6 +223,6 @@ fun MuhasabahTheme(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = Type, shapes = AppShapes, content = content)
+        MaterialTheme(colorScheme = scheme, typography = Type, shapes = if (palette.soft) SoftShapes else AppShapes, content = content)
     }
 }

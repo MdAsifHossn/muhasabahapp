@@ -36,11 +36,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Brand hero colours (teal + gold), as on the website's hero surfaces. */
-internal val HeroBrush = Brush.linearGradient(listOf(Color(0xFF0F5257), Color(0xFF0B3B40), Color(0xFF0A2E33)))
-internal val HeroGold = Color(0xFFE3C27A)
-internal val HeroInk = Color(0xFFF3EFE2)
-internal val HeroMuted = Color(0xFFB9D3CF)
+/** Hero colours follow the app theme (no fixed teal + gold). */
+internal val HeroBrush: Brush @Composable get() = com.muhasabah.app.ui.theme.heroBrush
+internal val HeroGold: Color @Composable get() = com.muhasabah.app.ui.theme.palette.heroAccent
+internal val HeroInk: Color @Composable get() = com.muhasabah.app.ui.theme.palette.onHero
+internal val HeroMuted: Color @Composable get() = com.muhasabah.app.ui.theme.palette.onHeroMuted
 
 @Composable
 internal fun quranStore(): QuranStore {

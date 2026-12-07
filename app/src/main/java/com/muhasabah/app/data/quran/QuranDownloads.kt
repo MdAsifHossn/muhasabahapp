@@ -80,10 +80,10 @@ object QuranDownloads {
     internal fun markDone(context: Context, key: String, surah: Int) = setQueue(context, key, queue(context, key) - surah)
 
     /** Adds [surahs] to the job's queue and (re)starts it. */
-    fun start(context: Context, kind: String, res: String, surahs: Iterable<Int>) {
+    fun start(context: Context, kind: String, res: String, surahs: Iterable<Int>, wifiOnly: Boolean = false) {
         val key = key(kind, res)
         synchronized(this) { setQueue(context, key, queue(context, key) + surahs.filter { it in 1..114 }) }
-        resume(context, kind, res)
+        resume(context, kind, res, wifiOnly)
     }
 
     /** Starts working off the queue again (after pause / failure). [wifiOnly] waits for an unmetered network. */
