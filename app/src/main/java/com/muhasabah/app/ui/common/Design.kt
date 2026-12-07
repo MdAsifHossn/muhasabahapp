@@ -244,7 +244,7 @@ fun HeroGlass(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes
 @Composable
 fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
     val p = palette
-    val shape = if (p.soft) RoundedCornerShape(50) else RoundedCornerShape(14.dp)
+    val shape = if (p.soft) RoundedCornerShape(14.dp) else RoundedCornerShape(10.dp)
     val shine = if (primary) {
         val t = rememberInfiniteTransition(label = "shine")
         t.animateFloat(-0.4f, 1.6f, infiniteRepeatable(tween(4200, delayMillis = 600, easing = LinearEasing)), label = "sweep").value
@@ -288,7 +288,7 @@ fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, 
 /** Icon in a soft tinted, slightly raised rounded square. */
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 44.dp, iconSize: Dp = 22.dp) {
-    val shape = RoundedCornerShape(size * 0.24f)
+    val shape = RoundedCornerShape(size * 0.22f)
     Box(
         modifier
             .size(size)
@@ -330,7 +330,7 @@ fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: Modifier 
 }
 
 @Composable
-private fun tileShape(): Shape = if (palette.soft) RoundedCornerShape(20.dp) else RoundedCornerShape(12.dp)
+private fun tileShape(): Shape = if (palette.soft) RoundedCornerShape(14.dp) else RoundedCornerShape(10.dp)
 
 /** Grid of [QuickTile]s, [columns] per row (no nested lazy list). */
 @Composable

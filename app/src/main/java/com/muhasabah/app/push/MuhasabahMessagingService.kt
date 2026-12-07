@@ -37,6 +37,8 @@ class MuhasabahMessagingService : FirebaseMessagingService() {
         val title = n?.title ?: data["title"] ?: getString(R.string.app_name)
         val body = n?.body ?: data["body"]
         if (n == null && data["title"] == null && body == null) return // silent data message
+        // A push usually means a new in-app notification too: update the header bell's count now.
+        runCatching { kotlinx.coroutines.runBlocking { com.muhasabah.app.data.site.UnreadNotifications.refresh((application as com.muhasabah.app.MuhasabahApplication).http) } }
 
         val url = data[MainActivity.EXTRA_URL] ?: n?.link?.toString()
         val open = Intent(this, MainActivity::class.java)

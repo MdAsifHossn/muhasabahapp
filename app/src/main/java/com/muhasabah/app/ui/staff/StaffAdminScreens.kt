@@ -241,71 +241,8 @@ private fun IconBox(icon: ImageVector) {
 
 // ── /dashboard/admin/appearance — সাইটের চেহারা ───────────────────────────
 
-private class SiteTheme(val id: String, val name: String, val group: String, val swatch: List<Long>)
-
-private fun t(id: String, name: String, group: String, bg: Long, card: Long, primary: Long, accent: Long) = SiteTheme(id, name, group, listOf(bg, card, primary, accent))
-
-/** The website's 42 themes (lib/themes.ts) with their swatch colours. */
-private val SITE_THEMES = listOf(
-    t("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "mono", 0xFF000000, 0xFF050505, 0xFFFFFFFF, 0xFFBDBDBD),
-    t("mono-light", "হোয়াইট — সম্পূর্ণ সাদা", "mono", 0xFFFFFFFF, 0xFFFFFFFF, 0xFF0A0A0A, 0xFF4A4A4A),
-    t("noor-dark", "নূর (ডিফল্ট)", "dark", 0xFF0A1A1C, 0xFF102427, 0xFF5FC4C0, 0xFFF4F1EA),
-    t("midnight-blue", "মধ্যরাতের নীল", "dark", 0xFF0B1020, 0xFF121A30, 0xFF6EA8FF, 0xFFF2C96B),
-    t("emerald-night", "পান্না রাত", "dark", 0xFF07130F, 0xFF0D1F19, 0xFF3DDC97, 0xFFE8C468),
-    t("royal-purple", "রাজকীয় বেগুনি", "dark", 0xFF120B1F, 0xFF1B1230, 0xFFB794F6, 0xFFF6C177),
-    t("crimson-night", "রক্তিম রাত", "dark", 0xFF1A0B0F, 0xFF261319, 0xFFFF6B81, 0xFFF4C06A),
-    t("amber-dusk", "সন্ধ্যার অ্যাম্বার", "dark", 0xFF17110A, 0xFF231A10, 0xFFFFB347, 0xFF7FD6C2),
-    t("ocean-deep", "গভীর সাগর", "dark", 0xFF061A24, 0xFF0B2735, 0xFF38BDF8, 0xFFFBBF24),
-    t("forest-night", "বনের রাত", "dark", 0xFF0A140B, 0xFF111F13, 0xFF7BD88F, 0xFFE6C86E),
-    t("rose-noir", "গোলাপি নোয়ার", "dark", 0xFF1A0D17, 0xFF26141F, 0xFFF472B6, 0xFFFCD34D),
-    t("slate-steel", "ইস্পাত ধূসর", "dark", 0xFF0F1216, 0xFF171C22, 0xFF8AA4C8, 0xFFE2B55A),
-    t("copper-dark", "তামার আভা", "dark", 0xFF160E0A, 0xFF22150F, 0xFFE8946A, 0xFF8BD3C7),
-    t("teal-coral", "টিল ও প্রবাল", "dark", 0xFF071A1A, 0xFF0D2A2A, 0xFF2DD4BF, 0xFFFF8F70),
-    t("indigo-gold", "ইন্ডিগো ও সোনা", "dark", 0xFF0C0F26, 0xFF141A3A, 0xFF818CF8, 0xFFFBBF24),
-    t("mocha", "মোকা", "dark", 0xFF14100D, 0xFF1F1813, 0xFFD4A373, 0xFFA3C9A8),
-    t("aurora", "অরোরা", "dark", 0xFF08121C, 0xFF0F1D2B, 0xFF5EEAD4, 0xFFC084FC),
-    t("noor-light", "নূর (ডিফল্ট)", "light", 0xFFEEF5F2, 0xFFFFFFFF, 0xFF0F5257, 0xFFA5761A),
-    t("ivory-sand", "হাতির দাঁত ও বালি", "light", 0xFFF8F3E8, 0xFFFFFDF8, 0xFF7C4A12, 0xFF1F7A6D),
-    t("sky-blue", "আকাশি", "light", 0xFFEEF5FC, 0xFFFFFFFF, 0xFF1D5FB8, 0xFFE0912F),
-    t("rose-petal", "গোলাপ পাপড়ি", "light", 0xFFFDF0F3, 0xFFFFFFFF, 0xFFB8324F, 0xFF3A8F7E),
-    t("lavender", "ল্যাভেন্ডার", "light", 0xFFF3EFFB, 0xFFFFFFFF, 0xFF6A44C2, 0xFFD89A2B),
-    t("mint-fresh", "পুদিনা সতেজ", "light", 0xFFEAF7F0, 0xFFFFFFFF, 0xFF17795A, 0xFFD6862A),
-    t("peach", "পীচ", "light", 0xFFFFF1E8, 0xFFFFFFFF, 0xFFC2562A, 0xFF2B7F8F),
-    t("lemon-zest", "লেবুর রস", "light", 0xFFFBF9E6, 0xFFFFFEF5, 0xFF6D7A12, 0xFFB5562B),
-    t("ocean-mist", "সাগর কুয়াশা", "light", 0xFFEAF3F6, 0xFFFFFFFF, 0xFF0E6B8A, 0xFFC25B3A),
-    t("sunrise", "সূর্যোদয়", "light", 0xFFFFF4E0, 0xFFFFFAF0, 0xFFB8560F, 0xFF2A6F97),
-    t("lilac-rose", "লিলাক গোলাপ", "light", 0xFFF8EEF7, 0xFFFFFFFF, 0xFF9D2F7F, 0xFF2F8F6F),
-    t("pistachio", "পেস্তা", "light", 0xFFF1F6E4, 0xFFFDFFF6, 0xFF4F7A1F, 0xFFB8651F),
-    t("denim", "ডেনিম", "light", 0xFFEEF1F7, 0xFFFFFFFF, 0xFF2F4A8A, 0xFFD18B2A),
-    t("sand-dune", "বালিয়াড়ি", "light", 0xFFF6EFE4, 0xFFFFFBF3, 0xFF9A6B2F, 0xFF2A7A6A),
-    t("cherry-blossom", "চেরি ফুল", "light", 0xFFFDF2F5, 0xFFFFFFFF, 0xFFC23A63, 0xFF5A7FB8),
-    t("desert-gold", "মরুর সোনা", "special", 0xFF1A1408, 0xFF271D0C, 0xFFF5C04A, 0xFFE07B5A),
-    t("neon-cyber", "নিয়ন সাইবার", "special", 0xFF070712, 0xFF101024, 0xFF00E5FF, 0xFFFF2BD6),
-    t("oasis", "মরুদ্যান", "special", 0xFFF2EFE0, 0xFFFFFDF2, 0xFF1B6B4A, 0xFFD4932A),
-    t("royal-navy", "রয়্যাল নেভি", "special", 0xFF060D1F, 0xFF0D1830, 0xFFD9B45A, 0xFF4AA3FF),
-    t("dusk", "গোধূলি", "special", 0xFF140C1C, 0xFF20132B, 0xFFFF8A5C, 0xFFC77DFF),
-    t("ice", "বরফ নীল", "special", 0xFFF0F8FF, 0xFFFFFFFF, 0xFF0B5FA5, 0xFF7B61FF),
-    t("moonlight", "চন্দ্রালোক", "special", 0xFF0E1218, 0xFF171D26, 0xFFCBD5E1, 0xFFFCD34D),
-    t("ink-paper", "কাঠ ও কালি", "special", 0xFFF4F1EA, 0xFFFFFDF8, 0xFF2B2B2B, 0xFFB3402A),
-    t("lava", "লাভা", "special", 0xFF140808, 0xFF211010, 0xFFFF5A36, 0xFFFFC247),
-    t("spring", "বসন্ত", "special", 0xFFF1FAF0, 0xFFFFFFFF, 0xFF2E8B3A, 0xFFE0689B),
-)
-
-private val RECOMMENDED = listOf(
-    "noor-dark" to "ডিফল্ট — চোখে আরামদায়ক গাঢ় সবুজাভ নীল",
-    "midnight-blue" to "রাতে পড়ার জন্য সেরা, নীল ও সোনালি বাটন",
-    "emerald-night" to "পান্না সবুজ — ইসলামী পরিবেশের সাথে মানানসই",
-    "noor-light" to "দিনের আলোয় পরিষ্কার ও পেশাদার চেহারা",
-    "sky-blue" to "হালকা আকাশি — সতেজ ও আধুনিক",
-    "ivory-sand" to "বইয়ের পাতার মতো উষ্ণ, দীর্ঘ পাঠে আরাম",
-)
-
-private val GROUPS = listOf(
-    Triple("mono", "ব্ল্যাক অ্যান্ড হোয়াইট", "সম্পূর্ণ কালো ও সম্পূর্ণ সাদা — গ্রেডিয়েন্ট ছাড়া"),
-    Triple("dark", "ডার্ক থিম", "রাতে পড়ার জন্য — ১৫টি"),
-    Triple("light", "লাইট থিম", "দিনের আলোয় — ১৫টি"),
-    Triple("special", "বিশেষ থিম", "আলাদা মেজাজের ১০টি"),
-)
+// The same theme set members pick for themselves (Settings → আমার থিম); the published one is everyone's default.
+private val SITE_THEMES get() = com.muhasabah.app.data.site.ME_THEMES
 
 private val BACKGROUNDS = listOf(
     Triple("soft", "নরম আভা", "থিমের রঙের নরম আলো ধীরে ভেসে বেড়ায়"),
@@ -331,6 +268,7 @@ fun StaffAppearanceScreen() {
 private fun AppearanceBody(saved: StaffAppearance, onSaved: () -> Unit) {
     val site = app().site
     val runner = rememberStaffRunner(onSaved)
+    val context = androidx.compose.ui.platform.LocalContext.current
     var theme by remember { mutableStateOf(saved.theme) }
     var scene by remember { mutableStateOf(saved.background) }
     val dirty = theme != saved.theme || scene != saved.background
@@ -338,9 +276,19 @@ private fun AppearanceBody(saved: StaffAppearance, onSaved: () -> Unit) {
         LazyColumn(Modifier.weight(1f), contentPadding = StaffListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(
-                    "যারা নিজের ডিভাইসে আলাদা থিম বেছে নিয়েছেন, তাদের চেহারা বদলাবে না। প্রকাশ করলে যারা নিজে বাছেননি, তারা সবাই এটাই দেখবে।",
+                    "এখানে সেই থিমগুলোই আছে, যা সবাই নিজের জন্য বাছতে পারে। প্রকাশ করলে যারা নিজে থিম বাছেননি (সেটিংসে \"ডিফল্ট\"), তারা সবাই এটাই দেখবে। যারা নিজের থিম বেছেছেন, তাদের চেহারা বদলাবে না।",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            // Same picker as Settings → আমার থিম (same themes, same tiles), only here it sets everyone's default.
+            item {
+                com.muhasabah.app.ui.me.MeCard("সবার ডিফল্ট থিম", androidx.compose.material.icons.Icons.Rounded.Palette, "যে থিম বাছবেন, নিজে থিম না বাছা সবাই সেটাই দেখবে।") {
+                    val pick: (com.muhasabah.app.data.site.MeTheme) -> Unit = { theme = it.id }
+                    com.muhasabah.app.ui.me.ThemeGroup("প্রস্তাবিত", "সবচেয়ে সুন্দর ছয়টি", com.muhasabah.app.data.site.ME_RECOMMENDED_THEMES.mapNotNull { (id, why) -> SITE_THEMES.firstOrNull { it.id == id }?.let { it to why } }, theme, pick)
+                    com.muhasabah.app.data.site.ME_THEME_GROUPS.forEach { (group, title, note) ->
+                        com.muhasabah.app.ui.me.ThemeGroup(title, note, SITE_THEMES.filter { it.group == group }.map { it to null }, theme, pick)
+                    }
+                }
             }
             item { SectionTitle("পেজের ব্যাকগ্রাউন্ড", "সব পেজের পেছনে থিমের রঙে দেখাবে।") }
             items(BACKGROUNDS.chunked(2)) { row ->
@@ -352,24 +300,6 @@ private fun AppearanceBody(saved: StaffAppearance, onSaved: () -> Unit) {
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-            item { SectionTitle("প্রস্তাবিত থিম", "কম ঝুঁকির, সবচেয়ে ভারসাম্যপূর্ণ ছয়টি") }
-            items(RECOMMENDED.chunked(2)) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (id, why) ->
-                        val th = SITE_THEMES.first { it.id == id }
-                        ThemeCard(th, theme == id, why, Modifier.weight(1f)) { theme = id }
-                    }
-                }
-            }
-            GROUPS.forEach { (group, title, note) ->
-                item { SectionTitle(title, note) }
-                items(SITE_THEMES.filter { it.group == group }.chunked(2)) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { th -> ThemeCard(th, theme == th.id, null, Modifier.weight(1f)) { theme = th.id } }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
                 }
             }
         }
@@ -385,7 +315,12 @@ private fun AppearanceBody(saved: StaffAppearance, onSaved: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { theme = saved.theme; scene = saved.background }, enabled = dirty && !runner.busy, modifier = Modifier.weight(1f)) { Text("বাতিল") }
                     Button(
-                        onClick = { runner.run("প্রকাশ হয়েছে — এখন থেকে সবাই এই চেহারা দেখবে।", "সংরক্ষণ করা যায়নি।") { site.saveStaffAppearance(theme, scene) } },
+                        onClick = {
+                            runner.run("প্রকাশ হয়েছে — এখন থেকে সবাই এই চেহারা দেখবে।", "সংরক্ষণ করা যায়নি। এই থিমটি ওয়েবসাইট এখনো চেনে না — ওয়েবসাইট আপডেট হলে কাজ করবে।") {
+                                site.saveStaffAppearance(theme, scene)
+                                com.muhasabah.app.data.site.MeSettings.setSiteThemeId(context, theme)
+                            }
+                        },
                         enabled = dirty && !runner.busy,
                         modifier = Modifier.weight(1.6f),
                     ) { Text(if (runner.busy) "প্রকাশ হচ্ছে…" else "সবার জন্য প্রকাশ করুন") }
@@ -415,9 +350,9 @@ private fun Choice(selected: Boolean, modifier: Modifier, onClick: () -> Unit, c
 }
 
 @Composable
-private fun ThemeCard(th: SiteTheme, selected: Boolean, why: String?, modifier: Modifier, onClick: () -> Unit) {
+private fun ThemeCard(th: com.muhasabah.app.data.site.MeTheme, selected: Boolean, why: String?, modifier: Modifier, onClick: () -> Unit) {
     Choice(selected, modifier, onClick) {
-        val (bg, card, primary, accent) = th.swatch.map { Color(it) }
+        val (bg, card, primary, accent) = listOf(th.bg, th.card, th.primary, th.accent).map { Color(it) }
         Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).background(bg)) {
             Box(Modifier.padding(6.dp).fillMaxWidth().height(16.dp).clip(RoundedCornerShape(5.dp)).background(card)) {
                 Box(Modifier.padding(start = 6.dp, top = 5.dp).width(28.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(primary))

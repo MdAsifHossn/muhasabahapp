@@ -11,9 +11,9 @@ private val DATE_KEY = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 val staffLinks: List<SiteLink> = listOf(
     SiteLink("/dashboard/ustad") { _, _ -> "staff/ustad" },
     SiteLink("/dashboard/ustad/messages") { _, uri ->
-        uri.getQueryParameter("member")?.takeIf { OBJECT_ID.matches(it) }?.let { "staff/chat/$it" } ?: "staff/inbox"
+        uri.getQueryParameter("member")?.takeIf { OBJECT_ID.matches(it) }?.let { "social/chat/$it" } ?: "social/messages"
     },
-    SiteLink("/dashboard/ustad/messages/([a-fA-F0-9]{24})") { m, _ -> "staff/chat/${m.groupValues[1]}" },
+    SiteLink("/dashboard/ustad/messages/([a-fA-F0-9]{24})") { m, _ -> "social/chat/${m.groupValues[1]}" },
     SiteLink("/dashboard/ustad/reviews") { _, uri ->
         "staff/reviews/" + (uri.getQueryParameter("member")?.takeIf { OBJECT_ID.matches(it) } ?: "-")
     },

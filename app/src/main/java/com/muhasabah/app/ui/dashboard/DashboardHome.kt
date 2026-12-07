@@ -115,7 +115,7 @@ fun DashboardHomeScreen(user: SessionUser, onLogout: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            HubTopBar(user, onBell = { nav.open("notifications") }, onMenu = { menuOpen = true }, onProfile = { accountOpen = true })
+            HubTopBar(user, onBell = { nav.open("notifications") }, onMenu = { menuOpen = true }, onProfile = { accountOpen = true }, onMessages = { nav.open("social/messages") })
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -164,7 +164,7 @@ private fun Appear(index: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun HubTopBar(user: SessionUser, onBell: () -> Unit, onMenu: () -> Unit, onProfile: () -> Unit) {
+private fun HubTopBar(user: SessionUser, onBell: () -> Unit, onMenu: () -> Unit, onProfile: () -> Unit, onMessages: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -180,7 +180,9 @@ private fun HubTopBar(user: SessionUser, onBell: () -> Unit, onMenu: () -> Unit,
             Text("আমলনামা", style = MaterialTheme.typography.titleLarge)
             Text(user.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        BarIcon(Icons.Rounded.NotificationsNone, "নোটিফিকেশন", onBell)
+        com.muhasabah.app.ui.common.MessagesButton(onMessages)
+        Spacer(Modifier.width(8.dp))
+        com.muhasabah.app.ui.common.BellButton(onBell)
         Spacer(Modifier.width(8.dp))
         BarIcon(Icons.Rounded.Apps, "সব বিভাগ", onMenu)
     }
@@ -290,7 +292,7 @@ private fun Shortcuts(staff: Boolean, admin: Boolean, open: (String) -> Unit) {
     val p = palette
     val items = if (staff) listOf(
         Shortcut("সদস্যরা", "/dashboard/ustad", Icons.Rounded.SupervisorAccount) { MaterialTheme.colorScheme.primary },
-        Shortcut("বার্তা", "/dashboard/ustad/messages", Icons.Rounded.Forum) { p.info.tuned() },
+        Shortcut("বার্তা", "/dashboard/messages", Icons.Rounded.Forum) { p.info.tuned() },
         Shortcut("রিভিউ", "/dashboard/ustad/reviews", Icons.Rounded.RateReview) { p.violet.tuned() },
         Shortcut("নোটিশ", "/dashboard/ustad/notices", Icons.Rounded.Campaign) { p.warning.tuned() },
         Shortcut("উন্নতি", "/dashboard/progress", Icons.Rounded.BarChart) { p.success.tuned() },
@@ -303,12 +305,12 @@ private fun Shortcuts(staff: Boolean, admin: Boolean, open: (String) -> Unit) {
         Shortcut("সবার খাতা", "/dashboard/amalnama/grid?days=7", Icons.Rounded.DateRange) { p.neutral.tuned() },
         Shortcut("উন্নতি", "/dashboard/progress", Icons.Rounded.BarChart) { p.success.tuned() },
         Shortcut("লিডারবোর্ড", "/dashboard/leaderboard", Icons.Rounded.EmojiEvents) { p.orange.tuned() },
-        Shortcut("উস্তাদজি", "/dashboard/messages", Icons.AutoMirrored.Rounded.Message) { p.info.tuned() },
+        Shortcut("বার্তা", "/dashboard/messages", Icons.AutoMirrored.Rounded.Message) { p.info.tuned() },
         Shortcut("গ্রুপ", "/dashboard/groups", Icons.Rounded.Forum) { p.female.tuned() },
     ) else listOf(
         Shortcut("উন্নতি", "/dashboard/progress", Icons.Rounded.BarChart) { p.success.tuned() },
         Shortcut("লিডারবোর্ড", "/dashboard/leaderboard", Icons.Rounded.EmojiEvents) { p.orange.tuned() },
-        Shortcut("উস্তাদজি", "/dashboard/messages", Icons.AutoMirrored.Rounded.Message) { p.info.tuned() },
+        Shortcut("বার্তা", "/dashboard/messages", Icons.AutoMirrored.Rounded.Message) { p.info.tuned() },
         Shortcut("গ্রুপ", "/dashboard/groups", Icons.Rounded.Forum) { p.violet.tuned() },
     )
     TileGrid(items, columns = 4) { s, m -> QuickTile(s.label, s.icon, s.tint(), m) { open(s.href) } }
@@ -488,9 +490,9 @@ internal fun MemberActions(m: StaffBoardMember, full: Boolean, reviewer: Boolean
         val actions = listOf(
             Triple("আমলের খাতা (৭ দিন)", "/dashboard/amalnama/grid?member=${m.id}&days=7", Icons.Rounded.GridView) to MaterialTheme.colorScheme.primary,
             Triple("আমলের খাতা (৩০ দিন)", "/dashboard/amalnama/grid?member=${m.id}&days=30", Icons.Rounded.Today) to p.success.tuned(),
-            Triple("বার্তা পাঠান", "/dashboard/ustad/messages?member=${m.id}", Icons.Rounded.Forum) to p.violet.tuned(),
+            Triple("বার্তা পাঠান", "/dashboard/messages/${m.id}", Icons.Rounded.Forum) to p.violet.tuned(),
             Triple("রিভিউ লিখুন", "/dashboard/ustad/reviews?member=${m.id}", Icons.Rounded.RateReview) to p.orange.tuned(),
-        ).filter { (full || !it.first.second.startsWith("/dashboard/ustad/messages")) && (reviewer || !it.first.second.startsWith("/dashboard/ustad/")) }
+        ).filter { reviewer || !(it.first.second.startsWith("/dashboard/ustad/") || it.first.second.startsWith("/dashboard/messages/")) }
         actions.forEach { (a, tint) ->
             AppCard(Modifier.fillMaxWidth(), onClick = { open(a.second) }, padding = 12.dp, elevation = 3.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -274,7 +274,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
     // Fixed app bar: stays on top while the page scrolls under it.
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        Header(user?.name, loggedIn = user != null, onBell = { navigator.open("notifications") }, onProfile = { if (user != null) menuOpen = true else onTab("account") })
+        Header(user?.name, loggedIn = user != null, onBell = { navigator.open("notifications") }, onProfile = { if (user != null) menuOpen = true else onTab("account") }, onMessages = { navigator.open("social/messages") })
         androidx.compose.material3.HorizontalDivider(color = if (scrolled) MaterialTheme.colorScheme.outlineVariant else androidx.compose.ui.graphics.Color.Transparent)
     }
     LazyColumn(
@@ -315,7 +315,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
 }
 
 @Composable
-private fun Header(name: String?, loggedIn: Boolean, onBell: () -> Unit, onProfile: () -> Unit) {
+private fun Header(name: String?, loggedIn: Boolean, onBell: () -> Unit, onProfile: () -> Unit, onMessages: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.drawable.app_logo),
@@ -333,7 +333,11 @@ private fun Header(name: String?, loggedIn: Boolean, onBell: () -> Unit, onProfi
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (loggedIn) RoundAction(Icons.Rounded.NotificationsNone, "নোটিফিকেশন", onBell)
+        if (loggedIn) {
+            com.muhasabah.app.ui.common.MessagesButton(onMessages)
+            Spacer(Modifier.width(8.dp))
+            com.muhasabah.app.ui.common.BellButton(onBell)
+        }
         Spacer(Modifier.width(8.dp))
         RoundAction(if (loggedIn) Icons.Rounded.Person else Icons.AutoMirrored.Rounded.Login, if (loggedIn) "প্রোফাইল" else "লগইন", onProfile)
     }
@@ -497,7 +501,7 @@ private fun PrayerCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val color = if (active) p.onHero else MaterialTheme.colorScheme.onSurface
-                        Text(w.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (active) p.gold else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        Text(w.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (active) p.onHeroMuted else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                         Text(formatMinutes(w.start), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1, softWrap = false)
                     }
                 }
@@ -515,14 +519,15 @@ private fun PrayerCard(
 @Composable
 private fun MiniTime(label: String, value: String, icon: ImageVector, modifier: Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = palette.gold, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            // Auto-shrinks so "৫:১১ পিএম" fits narrow phones instead of being cut.
+            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize))
         }
     }
 }

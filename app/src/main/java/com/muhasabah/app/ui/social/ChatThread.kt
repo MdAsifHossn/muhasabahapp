@@ -94,6 +94,9 @@ import com.muhasabah.app.data.site.socialGroupThread
 import com.muhasabah.app.data.site.socialPreview
 import com.muhasabah.app.data.site.socialReact
 import com.muhasabah.app.data.site.socialSendDm
+import com.muhasabah.app.data.site.socialSendDirect
+import com.muhasabah.app.data.site.socialChatWith
+import com.muhasabah.app.data.site.socialChatPage
 import com.muhasabah.app.data.site.socialSendGroup
 import com.muhasabah.app.ui.common.AppTopBar
 import com.muhasabah.app.ui.common.app
@@ -138,7 +141,8 @@ private fun buildRows(messages: List<SocialMessage>): List<ChatRow> {
 
 /**
  * Full-screen chat (website's ChatThread): bubbles, replies, reactions, edit/delete, polling every
- * 4 s while the screen is open. [groupId] null = the member's private thread with Ustadhji.
+ * 4 s while the screen is open. [groupId] = a group; [peerId] = the two-person conversation with that user;
+ * both null = the old single thread (kept for safety).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,8 +154,12 @@ internal fun ChatThread(
     canModerate: Boolean,
     onBack: () -> Unit,
     headerActions: @Composable RowScope.() -> Unit = {},
+    peerId: String? = null,
+    canPost: Boolean = true,
+    disabledReason: String? = null,
 ) {
     val isGroup = groupId != null
+    val page = socialChatPage(groupId, peerId)
     val site = app().site
     val http = app().http
     val toast = rememberToast()
@@ -159,8 +167,8 @@ internal fun ChatThread(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    var messages by remember(groupId) { mutableStateOf(initialMessages) }
-    var draft by rememberSaveable(groupId) { mutableStateOf("") }
+    var messages by remember(groupId, peerId) { mutableStateOf(initialMessages) }
+    var draft by rememberSaveable(groupId, peerId) { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<SocialMessage?>(null) }
     var editing by remember { mutableStateOf<SocialMessage?>(null) }
     var sending by remember { mutableStateOf(false) }
@@ -178,11 +186,15 @@ internal fun ChatThread(
     }
 
     // Poll while the screen is visible (like the website's visibility-aware interval).
-    LaunchedEffect(groupId) {
+    LaunchedEffect(groupId, peerId) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 try {
-                    val fresh = if (groupId != null) socialGroupThread(http, groupId) else socialDmThread(http)
+                    val fresh = when {
+                        groupId != null -> socialGroupThread(http, groupId)
+                        peerId != null -> socialChatWith(http, peerId).messages
+                        else -> socialDmThread(http)
+                    }
                     stick[0] = nearBottom()
                     messages = fresh + messages.filter { it.pending || it.failed }
                 } catch (e: CancellationException) {
@@ -205,7 +217,7 @@ internal fun ChatThread(
             sending = true
             scope.launch {
                 try {
-                    site.socialEdit(isGroup, target.id, body)
+                    site.socialEdit(isGroup, target.id, body, page)
                     messages = messages.map { if (it.id == target.id) it.copy(body = body, editedAt = java.time.Instant.now().toString()) else it }
                     editing = null
                     draft = ""
@@ -229,7 +241,11 @@ internal fun ChatThread(
         sending = true
         scope.launch {
             try {
-                val saved = if (groupId != null) site.socialSendGroup(groupId, body, replyToId) else site.socialSendDm(body, replyToId)
+                val saved = when {
+                    groupId != null -> site.socialSendGroup(groupId, body, replyToId)
+                    peerId != null -> site.socialSendDirect(peerId, body, replyToId)
+                    else -> site.socialSendDm(body, replyToId)
+                }
                 // A poll may already have delivered the saved copy — keep exactly one.
                 messages = messages.filter { it.id != saved.id }.map { if (it.id == tempId) saved else it }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
@@ -243,7 +259,7 @@ internal fun ChatThread(
         if (m.failed) { messages = messages.filter { it.id != m.id }; return }
         scope.launch {
             try {
-                site.socialDelete(isGroup, m.id)
+                site.socialDelete(isGroup, m.id, page)
                 toast("বার্তাটি মুছে ফেলা হয়েছে")
                 messages = messages.map { if (it.id == m.id) it.copy(deleted = true, body = "") else it }
                 if (editing?.id == m.id) cancelEdit()
@@ -259,7 +275,7 @@ internal fun ChatThread(
         messages = messages.map { if (it.id == m.id) it.copy(reactions = applySocialReaction(it.reactions, emoji)) else it }
         scope.launch {
             try {
-                val fresh = site.socialReact(isGroup, m.id, emoji)
+                val fresh = site.socialReact(isGroup, m.id, emoji, page)
                 messages = messages.map { if (it.id == m.id) it.copy(reactions = fresh) else it }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 messages = messages.map { if (it.id == m.id) it.copy(reactions = before) else it }
@@ -276,7 +292,7 @@ internal fun ChatThread(
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (messages.isEmpty()) {
-                    ChatEmpty()
+                    ChatEmpty(if (isGroup) "গ্রুপে প্রথম বার্তাটি লিখুন।" else if (peerId != null) "প্রথম বার্তাটি লিখুন — শুধু আপনারা দুজন এটা দেখতে পাবেন।" else "আমল, পড়াশোনা বা যেকোনো বিষয়ে উস্তাদজিকে প্রশ্ন করুন — উত্তর এখানেই পাবেন।")
                 } else {
                     LazyColumn(
                         state = listState,
@@ -297,13 +313,22 @@ internal fun ChatThread(
                     }
                 }
             }
-            Composer(
+            if (!canPost) {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    Text(
+                        disabledReason ?: "এখানে বার্তা পাঠানো যাবে না।",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            } else Composer(
                 draft = draft,
                 onDraft = { if (it.length <= MAX_LEN) draft = it },
                 replyingTo = replyingTo?.takeIf { editing == null },
                 editing = editing,
                 sending = sending,
-                placeholder = if (isGroup) "বার্তা লিখুন…" else "উস্তাদজিকে লিখুন…",
+                placeholder = if (isGroup || peerId != null) "বার্তা লিখুন…" else "উস্তাদজিকে লিখুন…",
                 focus = focus,
                 onCancelReply = { replyingTo = null },
                 onCancelEdit = ::cancelEdit,
@@ -342,7 +367,7 @@ internal fun ChatThread(
 }
 
 @Composable
-private fun ChatEmpty() {
+private fun ChatEmpty(hint: String) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -357,7 +382,7 @@ private fun ChatEmpty() {
         Text("আসসালামু আলাইকুম", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "আমল, পড়াশোনা বা যেকোনো বিষয়ে উস্তাদজিকে প্রশ্ন করুন — উত্তর এখানেই পাবেন।",
+            hint,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

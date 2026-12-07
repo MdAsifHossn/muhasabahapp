@@ -38,6 +38,9 @@ class SiteBridge(private val client: OkHttpClient) {
     private val scannedChunks = HashSet<String>()
 
     /** Reads [path] (e.g. "/dashboard/amalnama?day=yesterday") as flight data. */
+    /** Called with the site-wide theme id whenever a page carries it (root ThemeProvider / settings MyTheme). */
+    var onSiteTheme: ((String) -> Unit)? = null
+
     suspend fun page(path: String): Flight = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(SITE + path)
@@ -59,6 +62,10 @@ class SiteBridge(private val client: OkHttpClient) {
         // A redirect to /login inside the payload (server-side `redirect()`).
         if (flight.redirectsToLogin()) throw LoggedOutException()
         registerChunks(flight.chunks)
+        runCatching {
+            (flight.firstProps("ThemeProvider")?.str("siteTheme") ?: flight.firstProps("MyTheme")?.str("siteTheme"))
+                ?.takeIf { it.isNotBlank() }?.let { onSiteTheme?.invoke(it) }
+        }
         flight
     }
 

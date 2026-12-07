@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PushPin
@@ -64,6 +66,7 @@ import com.muhasabah.app.data.site.parseSocialNotices
 import com.muhasabah.app.data.site.parseSocialReviews
 import com.muhasabah.app.data.site.socialDmThread
 import com.muhasabah.app.data.site.socialMarkNotificationRead
+import com.muhasabah.app.data.site.socialDeleteNotification
 import com.muhasabah.app.data.site.socialNotifications
 import com.muhasabah.app.ui.common.AppTopBar
 import com.muhasabah.app.ui.common.LoadContent
@@ -105,28 +108,6 @@ internal fun EmptyState(icon: ImageVector, title: String, text: String, modifier
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-}
-
-// ── /dashboard/messages ──────────────────────────────────────────────────
-
-@Composable
-fun MessagesScreen() {
-    val http = app().http
-    val nav = nav()
-    val loader = rememberLoader("dm") { socialDmThread(http) }
-    when (val v = loader.value) {
-        null -> Scaffold(topBar = { AppTopBar("উস্তাদজির সাথে কথা", onBack = nav::back) }) { p ->
-            Box(Modifier.padding(p)) { LoadContent(loader) {} }
-        }
-        else -> ChatThread(
-            groupId = null,
-            initialMessages = v,
-            title = "উস্তাদজির সাথে কথা",
-            subtitle = "আপনার বার্তা শুধু উস্তাদজি দেখতে পারেন",
-            canModerate = false,
-            onBack = nav::back,
-        )
     }
 }
 
@@ -269,11 +250,20 @@ fun NotificationsScreen() {
     // Local read marks so taps show at once (the website updates optimistically too).
     var readIds by remember { mutableStateOf(emptySet<String>()) }
     var allRead by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf(emptySet<String>()) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val toast = com.muhasabah.app.ui.common.rememberToast()
     RefreshOnResume(loader, everyMs = 60_000)
-    LaunchedEffect(loader.value) { readIds = emptySet(); allRead = false }
+    LaunchedEffect(loader.value) { readIds = emptySet(); allRead = false; removed = emptySet() }
 
     fun isRead(n: SocialNotification) = allRead || n.readAt != null || n.id in readIds
-    val unread = loader.value?.let { v -> if (allRead) 0 else maxOf(0, v.unread - v.items.count { it.readAt == null && it.id in readIds }) } ?: 0
+    val unread = loader.value?.let { v -> if (allRead) 0 else maxOf(0, v.unread - v.items.count { it.readAt == null && (it.id in readIds || it.id in removed) }) } ?: 0
+    // Keep the header bell's count in step with what this screen shows.
+    LaunchedEffect(loader.value, unread) {
+        val v = loader.value ?: return@LaunchedEffect
+        val bell = if (allRead) 0 else v.bellUnread - v.items.count { it.readAt == null && (it.id in readIds || it.id in removed) && it.kind != "MESSAGE" }
+        com.muhasabah.app.data.site.UnreadNotifications.set(bell)
+    }
 
     Scaffold(
         topBar = {
@@ -293,6 +283,10 @@ fun NotificationsScreen() {
                         Spacer(Modifier.width(4.dp))
                         Text("সব পড়া হয়েছে")
                     }
+                    androidx.compose.material3.IconButton(
+                        enabled = loader.value?.items?.any { it.id !in removed } == true,
+                        onClick = { confirmClear = true },
+                    ) { Icon(Icons.Rounded.DeleteSweep, contentDescription = "সব নোটিফিকেশন মুছুন") }
                 },
             )
         },
@@ -300,11 +294,17 @@ fun NotificationsScreen() {
         PullToRefreshBox(isRefreshing = loader.refreshing, onRefresh = loader.refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
             LoadContent(loader) { data: SocialNotifications ->
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (data.items.isEmpty()) item {
+                    if (data.items.none { it.id !in removed }) item {
                         EmptyState(Icons.Rounded.NotificationsNone, "কোনো নোটিফিকেশন নেই", "নতুন বার্তা, নোটিশ বা খবর এলে এখানে দেখা যাবে।")
                     }
-                    items(data.items, key = { it.id }) { n ->
-                        NotificationRow(n, read = isRead(n)) {
+                    items(data.items.filter { it.id !in removed }, key = { it.id }) { n ->
+                        NotificationRow(n, read = isRead(n), onDelete = {
+                            removed = removed + n.id
+                            scope.launch {
+                                runCatching { socialDeleteNotification(http, n.id) }
+                                    .onFailure { removed = removed - n.id; toast(it.socialMessage("নোটিফিকেশন মোছা যায়নি।")) }
+                            }
+                        }) {
                             if (!isRead(n)) {
                                 readIds = readIds + n.id
                                 scope.launch { runCatching { socialMarkNotificationRead(http, n.id) } }
@@ -316,10 +316,30 @@ fun NotificationsScreen() {
             }
         }
     }
+    if (confirmClear) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("সব নোটিফিকেশন মুছবেন?") },
+            text = { Text("আপনার সব নোটিফিকেশন মুছে যাবে, ফেরত আনা যাবে না। বার্তাগুলো মুছবে না।") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    val before = removed
+                    removed = removed + loader.value?.items.orEmpty().map { it.id }
+                    scope.launch {
+                        runCatching { socialDeleteNotification(http, null) }
+                            .onSuccess { loader.refresh() }
+                            .onFailure { removed = before; toast(it.socialMessage("নোটিফিকেশন মোছা যায়নি।")) }
+                    }
+                }) { Text("সব মুছুন", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("বাতিল") } },
+        )
+    }
 }
 
 @Composable
-private fun NotificationRow(n: SocialNotification, read: Boolean, onClick: () -> Unit) {
+private fun NotificationRow(n: SocialNotification, read: Boolean, onDelete: () -> Unit, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (icon, tone) = when (n.kind) {
         "MESSAGE" -> Icons.Rounded.ChatBubbleOutline to palette.info
@@ -348,6 +368,9 @@ private fun NotificationRow(n: SocialNotification, read: Boolean, onClick: () ->
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(ChatFormat.ago(n.createdAt), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.IconButton(onClick = onDelete, modifier = Modifier.padding(start = 4.dp).size(32.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "নোটিফিকেশনটি মুছুন", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }

@@ -127,9 +127,9 @@ fun MeSettingsScreen() {
 
             AppUpdateCard()
 
-            MeCard("অ্যাপের আলো/অন্ধকার", Icons.Rounded.SettingsBrightness, "অ্যাপটি লাইট, ডার্ক নাকি ফোনের সেটিং অনুযায়ী চলবে।") {
+            MeCard("অ্যাপের আলো/অন্ধকার", Icons.Rounded.SettingsBrightness, "ডিফল্ট = উস্তাদজির বাছাই করা সাইটের থিম${siteTheme?.let { " (" + it.name + ")" } ?: " (না থাকলে ফোন অনুযায়ী)"}। চাইলে সবসময় লাইট বা ডার্ক রাখুন।") {
                 val options = listOf(
-                    Triple("system", "ফোন অনুযায়ী", Icons.Rounded.SettingsBrightness),
+                    Triple("system", "ডিফল্ট", Icons.Rounded.SettingsBrightness),
                     Triple("light", "লাইট", Icons.Rounded.LightMode),
                     Triple("dark", "ডার্ক", Icons.Rounded.DarkMode),
                 )
@@ -212,7 +212,7 @@ fun MeSettingsScreen() {
 private class Link(val icon: ImageVector, val title: String, val note: String, val onClick: () -> Unit)
 
 @Composable
-private fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, String?>>, selected: String?, onChoose: (MeTheme) -> Unit) {
+internal fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, String?>>, selected: String?, onChoose: (MeTheme) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -229,7 +229,7 @@ private fun ThemeGroup(title: String, note: String, items: List<Pair<MeTheme, St
 
 /** Small tile: a mini page in the theme's colours + its name. */
 @Composable
-private fun ThemeTile(theme: MeTheme, active: Boolean, onClick: () -> Unit) {
+internal fun ThemeTile(theme: MeTheme, active: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(if (theme.soft) 16.dp else 12.dp)
     val ring = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     Column(

@@ -82,7 +82,7 @@ fun UstadDashboardScreen(asTab: Boolean = false) {
                 subtitle = loader.value?.greeting,
                 onBack = if (asTab) null else nav::back,
                 actions = {
-                    IconButton(onClick = { nav.openSite("/dashboard/ustad/messages") }) { Icon(Icons.Rounded.Chat, contentDescription = "সদস্যদের বার্তা") }
+                    IconButton(onClick = { nav.openSite("/dashboard/messages") }) { Icon(Icons.Rounded.Chat, contentDescription = "বার্তা") }
                     if (full) IconButton(onClick = { nav.openSite("/dashboard/admin") }) { Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "সারসংক্ষেপ") }
                 },
             )
@@ -180,12 +180,12 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
                 Triple("রিভিউ লিখুন", Icons.Rounded.RateReview, "/dashboard/ustad/reviews"),
                 Triple("নোটিশ দিন", Icons.Rounded.Campaign, "/dashboard/ustad/notices"),
                 Triple("আমল আইটেম", Icons.AutoMirrored.Rounded.ListAlt, "/dashboard/amal-items"),
-                Triple("সদস্যদের বার্তা", Icons.Rounded.Chat, "/dashboard/ustad/messages"),
+                Triple("বার্তা", Icons.Rounded.Chat, "/dashboard/messages"),
                 Triple("অ্যাডমিন বানান", Icons.Rounded.AdminPanelSettings, "app:staff/admins"),
                 Triple("ব্যবহারকারী ও অনুমতি", Icons.Rounded.Groups, "/dashboard/admin/members"),
                 Triple("সাইট সেটিংস", Icons.Rounded.Settings, "/dashboard/admin/settings"),
             )
-            val reviewerOnly = setOf("/dashboard/amalnama/grid?days=7", "/dashboard/leaderboard", "/dashboard/ustad/reviews", "/dashboard/ustad/messages", "/dashboard/ustad/notices")
+            val reviewerOnly = setOf("/dashboard/amalnama/grid?days=7", "/dashboard/leaderboard", "/dashboard/ustad/reviews", "/dashboard/messages", "/dashboard/ustad/notices")
             QuickGrid(actions.filter { full || it.third in reviewerOnly }.map { (l, i, h) -> QuickAction(l, i) { if (h.startsWith("app:")) nav.open(h.removePrefix("app:")) else nav.openSite(h) } })
         }
         if (tab == 0) if (members.isEmpty()) {

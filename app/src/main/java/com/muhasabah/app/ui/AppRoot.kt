@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -171,7 +172,9 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
             },
         ) { padding ->
             com.muhasabah.app.update.UpdateCheck()
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            // consumeWindowInsets: the bottom bar already sits above the system navigation bar, so screens'
+            // own Scaffolds / navigationBarsPadding must not add that inset a second time (the empty strip above the bar).
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 NavHost(
                     nav,
                     startDestination = "home",

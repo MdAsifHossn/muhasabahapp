@@ -331,6 +331,9 @@ val ME_THEMES: List<MeTheme> = listOf(
     th("mono-dark", "ব্ল্যাক — সম্পূর্ণ কালো", "dark", "mono", 0x000000, 0x0a0a0a, 0xffffff, 0xbdbdbd).copy(fg = 0xFFF5F5F5, onPrimary = 0xFF000000, mono = true),
     th("mono-light", "হোয়াইট — সম্পূর্ণ সাদা", "light", "mono", 0xffffff, 0xffffff, 0x0a0a0a, 0x4a4a4a).copy(fg = 0xFF0A0A0A, onPrimary = 0xFFFFFFFF, mono = true),
 
+    // The brand theme, from the logo: deep logo blue with its cyan glow (site default).
+    cute("amalnama", "আমলনামা", "light", 0xedf4fc, 0xffffff, 0x1b5a96, 0x22b8dc),
+    cute("amalnama-night", "আমলনামা রাত", "dark", 0x07122a, 0x0f2140, 0x7cc4ff, 0x5ee0ef),
     cute("cotton-candy", "কটন ক্যান্ডি", "light", 0xfdf2f8, 0xffffff, 0xec4899, 0x8b5cf6),
     cute("bubble-mint", "বাবল মিন্ট", "light", 0xecfdf5, 0xffffff, 0x10b981, 0x38bdf8),
     cute("sky-candy", "আকাশ ক্যান্ডি", "light", 0xeef2ff, 0xffffff, 0x6366f1, 0x22d3ee),
@@ -393,10 +396,10 @@ val ME_THEME_GROUPS = listOf(
 )
 
 val ME_RECOMMENDED_THEMES = listOf(
+    "amalnama" to "লোগোর নীল — অ্যাপের নিজের থিম (ডিফল্ট)",
+    "amalnama-night" to "একই নীল, রাতের জন্য",
     "galaxy" to "রাতে সুন্দর, বেগুনি ও নীল",
-    "cotton-candy" to "হালকা গোলাপি, কিউট",
     "noor-dark" to "ব্র্যান্ডের সবুজাভ নীল, আসল কালো",
-    "bubble-mint" to "সতেজ পুদিনা সবুজ",
     "midnight-blue" to "রাতে পড়ার জন্য আরামদায়ক",
     "sky-blue" to "দিনের আলোয় পরিষ্কার",
 )
@@ -408,11 +411,13 @@ fun parseMeSiteTheme(flight: Flight): String? = flight.firstProps("MyTheme")?.st
  * App appearance, stored on this device only (SharedPreferences "settings"):
  * - "themeMode": "system" | "light" | "dark" — what the app theme should follow.
  * - "themeId": a website theme id chosen on this device (null = follow the site theme).
+ * - "siteThemeId": the site-wide theme Ustadhji published (last seen), used when themeMode is "system" and no themeId.
  */
 object MeSettings {
     private const val FILE = "settings"
     private var flow: MutableStateFlow<String>? = null
     private var idFlow: MutableStateFlow<String?>? = null
+    private var siteFlow: MutableStateFlow<String?>? = null
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -424,6 +429,16 @@ object MeSettings {
     @Synchronized
     fun themeId(context: Context): StateFlow<String?> =
         (idFlow ?: MutableStateFlow(prefs(context).getString("themeId", null)).also { idFlow = it }).asStateFlow()
+
+    @Synchronized
+    fun siteThemeId(context: Context): StateFlow<String?> =
+        (siteFlow ?: MutableStateFlow(prefs(context).getString("siteThemeId", null)).also { siteFlow = it }).asStateFlow()
+
+    fun setSiteThemeId(context: Context, id: String?) {
+        if (siteThemeId(context).value == id) return
+        prefs(context).edit().putString("siteThemeId", id).apply()
+        siteFlow?.value = id
+    }
 
     fun setThemeMode(context: Context, mode: String) {
         prefs(context).edit().putString("themeMode", mode).apply()

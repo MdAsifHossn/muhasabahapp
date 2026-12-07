@@ -61,7 +61,7 @@ fun menuGroups(role: String): List<MenuGroup> {
         val chat = MenuItem("গ্রুপ চ্যাট", "/dashboard/groups", Icons.Rounded.Groups, "গ্রুপ")
         val settings = MenuItem("সেটিংস ও থিম", "/dashboard/settings", Icons.Rounded.Palette, "সেটিংস")
         if (!staff) add(MenuGroup("উস্তাদজি, যোগাযোগ ও সেটিংস", listOf(
-            MenuItem("উস্তাদজিকে বার্তা", "/dashboard/messages", Icons.Rounded.Forum, "বার্তা"),
+            MenuItem("বার্তা (উস্তাদজি ও অ্যাডমিন)", "/dashboard/messages", Icons.Rounded.Forum, "বার্তা"),
             MenuItem("নোটিশ", "/dashboard/notices", Icons.Rounded.Campaign),
             MenuItem("উস্তাদজির মতামত", "/dashboard/reviews", Icons.Rounded.RateReview, "রিভিউ"),
             MenuItem("সবার অবস্থান (লিডারবোর্ড)", "/dashboard/leaderboard", Icons.Rounded.EmojiEvents, "লিডারবোর্ড"),
@@ -69,7 +69,7 @@ fun menuGroups(role: String): List<MenuGroup> {
             settings,
         )))
         if (staff) add(MenuGroup("যোগাযোগ ও সেটিংস", listOf(
-            MenuItem("সদস্যদের বার্তা", "/dashboard/ustad/messages", Icons.Rounded.Inbox, "বার্তা"),
+            MenuItem("বার্তা", "/dashboard/messages", Icons.Rounded.Inbox, "বার্তা"),
             MenuItem("নোটিশ দিন", "/dashboard/ustad/notices", Icons.Rounded.Campaign, "নোটিশ"),
             MenuItem("মতামত লিখুন", "/dashboard/ustad/reviews", Icons.Rounded.RateReview, "রিভিউ"),
             chat,

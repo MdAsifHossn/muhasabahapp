@@ -1,5 +1,5 @@
 // Generates the app icon (legacy + adaptive), the in-app logo and the Android 12+ splash icon from
-// resources/logo-source.webp — the owner's logo artwork (gold Quran, pen, crescent and dome on dark green).
+// resources/logo-source.webp — the owner's logo artwork (white open book, pen nib, crescent and dome in an 8-point star on deep blue).
 // The English word is left out: the launcher icon shows only the emblem; the in-app logo and splash show the emblem
 // with the Bangla name from the same artwork underneath.
 // Run: npm run assets   (preview: node resources/make-assets.mjs --preview=<dir>)
@@ -12,12 +12,12 @@ const SRC = here('./logo-source.webp');
 const RES = here('../app/src/main/res/');
 
 // Regions of the 1254x1254 source.
-const EMBLEM = { left: 318, top: 112, width: 620, height: 620 };
-const NAME = { left: 340, top: 918, width: 578, height: 128 };
+const EMBLEM = { left: 324, top: 125, width: 605, height: 605 };
+const NAME = { left: 345, top: 925, width: 568, height: 115 };
 
 const BG_SVG = (size) => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><defs><radialGradient id="g" cx="50%" cy="45%" r="70%">` +
-  `<stop offset="0" stop-color="#033934"/><stop offset="1" stop-color="#01231f"/></radialGradient></defs>` +
+  `<stop offset="0" stop-color="#1d5888"/><stop offset="1" stop-color="#112c52"/></radialGradient></defs>` +
   `<rect width="${size}" height="${size}" fill="url(#g)"/></svg>`);
 
 /** A crop of the source with soft (feathered) edges so it melts into the background. */

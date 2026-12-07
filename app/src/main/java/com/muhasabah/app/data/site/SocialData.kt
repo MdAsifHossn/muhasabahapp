@@ -106,14 +106,91 @@ data class SocialNotification(
     val createdAt: String = "",
 )
 
-data class SocialNotifications(val items: List<SocialNotification>, val unread: Int)
+/** [unread] counts every unread entry; [bellUnread] leaves out private-message ones (they have their own icon). */
+data class SocialNotifications(val items: List<SocialNotification>, val unread: Int, val bellUnread: Int = unread, val messagesUnread: Int? = null)
 
 suspend fun socialNotifications(http: OkHttpClient): SocialNotifications = withContext(Dispatchers.IO) {
     val o = http.socialJson("/api/notifications") as? JsonObject ?: JsonObject(emptyMap())
     SocialNotifications(
         items = (o["items"] as? JsonArray)?.map { it.decode<SocialNotification>() }.orEmpty(),
         unread = o.num("unread")?.toInt() ?: 0,
+        bellUnread = (o.num("notificationsUnread") ?: o.num("unread"))?.toInt() ?: 0,
+        messagesUnread = o.num("messagesUnread")?.toInt(),
     )
+}
+
+// ── Two-person conversations (/api/messages/conversations, /contacts, /with/<id>) ──
+
+/** One row of the inbox: the other person and the last message. */
+@Serializable
+data class SocialConversation(
+    val userId: String,
+    val name: String = "",
+    val gender: String? = null,
+    val role: String = "",
+    val roleLabel: String = "",
+    val isActive: Boolean = true,
+    val lastBody: String = "",
+    val lastAt: String = "",
+    val lastMine: Boolean = false,
+    val lastDeleted: Boolean = false,
+    val unread: Int = 0,
+    val canReply: Boolean = true,
+)
+
+data class SocialInbox(val conversations: List<SocialConversation>, val unread: Int)
+
+/** Someone the signed-in user may start a conversation with (the server applies the rules). */
+@Serializable
+data class SocialContact(val userId: String, val name: String = "", val gender: String? = null, val roleLabel: String = "")
+
+@Serializable
+data class SocialPeer(val id: String, val name: String = "", val roleLabel: String = "", val gender: String? = null, val isActive: Boolean = true)
+
+data class SocialDirectChat(val peer: SocialPeer, val messages: List<SocialMessage>, val canSend: Boolean, val disabledReason: String?)
+
+suspend fun socialInbox(http: OkHttpClient): SocialInbox = withContext(Dispatchers.IO) {
+    val o = http.socialJson("/api/messages/conversations") as? JsonObject ?: JsonObject(emptyMap())
+    val inbox = SocialInbox((o["conversations"] as? JsonArray)?.map { it.decode<SocialConversation>() }.orEmpty(), o.num("unread")?.toInt() ?: 0)
+    UnreadNotifications.setMessages(inbox.unread)
+    inbox
+}
+
+suspend fun socialContacts(http: OkHttpClient, query: String): List<SocialContact> = withContext(Dispatchers.IO) {
+    val q = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+    val o = http.socialJson("/api/messages/contacts?q=$q") as? JsonObject
+    (o?.get("contacts") as? JsonArray)?.map { it.decode<SocialContact>() }.orEmpty()
+}
+
+/** The conversation with [userId] (also marks it read). */
+suspend fun socialChatWith(http: OkHttpClient, userId: String): SocialDirectChat = withContext(Dispatchers.IO) {
+    val o = http.socialJson("/api/messages/with/$userId") as? JsonObject ?: throw ApiException("কথোপকথনটি পাওয়া যায়নি।")
+    o.num("unread")?.let { UnreadNotifications.setMessages(it.toInt()) }
+    SocialDirectChat(
+        peer = (o["with"] as? JsonObject)?.decode<SocialPeer>() ?: SocialPeer(userId),
+        messages = o.messages(),
+        canSend = (o["canSend"] as? JsonPrimitive)?.contentOrNull?.toBoolean() ?: true,
+        disabledReason = (o["disabledReason"] as? JsonPrimitive)?.contentOrNull,
+    )
+}
+
+/** DELETE {id} removes one of the user's own notifications; null removes all of them. Updates the header counts. */
+suspend fun socialDeleteNotification(http: OkHttpClient, id: String?) = withContext(Dispatchers.IO) {
+    val body = if (id == null) """{"all":true}""" else """{"id":${JsonPrimitive(id)}}"""
+    val request = Request.Builder().url("$SITE/api/notifications").cacheControl(CacheControl.FORCE_NETWORK)
+        .header("Origin", SITE).delete(body.toRequestBody("application/json".toMediaType())).build()
+    try {
+        http.newCall(request).execute().use { r ->
+            if (r.code == 401) throw LoggedOutException()
+            if (!r.isSuccessful) throw ApiException("নোটিফিকেশন মোছা যায়নি (${r.code})", code = r.code)
+            val o = runCatching { AppJson.parseToJsonElement(r.body.string()) as? JsonObject }.getOrNull()
+            o?.num("notificationsUnread")?.let { UnreadNotifications.set(it.toInt()) }
+            o?.num("messagesUnread")?.let { UnreadNotifications.setMessages(it.toInt()) }
+        }
+    } catch (e: IOException) {
+        throw ApiException("ইন্টারনেট সংযোগ নেই", offline = true)
+    }
+    Unit
 }
 
 /** POST {id} marks one read; null marks everything read. */
@@ -131,19 +208,30 @@ private const val GROUPS_PAGE = "/dashboard/groups"
 suspend fun SiteBridge.socialSendDm(body: String, replyToId: String?): SocialMessage =
     action("sendMessage", CHAT_PAGE, mapOf("memberId" to null, "body" to body, "replyToId" to replyToId)).decode()
 
+/** sendDirectMessage({toUserId, body, replyToId}) — a message in the two-person conversation with [toUserId]. */
+suspend fun SiteBridge.socialSendDirect(toUserId: String, body: String, replyToId: String?): SocialMessage =
+    action("sendDirectMessage", "/dashboard/messages/$toUserId", mapOf("toUserId" to toUserId, "body" to body, "replyToId" to replyToId)).decode()
+
 suspend fun SiteBridge.socialSendGroup(groupId: String, body: String, replyToId: String?): SocialMessage =
-    action("sendGroupMessage", CHAT_PAGE, mapOf("groupId" to groupId, "body" to body, "replyToId" to replyToId)).decode()
+    action("sendGroupMessage", "$GROUPS_PAGE?group=$groupId", mapOf("groupId" to groupId, "body" to body, "replyToId" to replyToId)).decode()
 
-suspend fun SiteBridge.socialEdit(group: Boolean, id: String, body: String) {
-    action(if (group) "editGroupMessage" else "editMessage", CHAT_PAGE, mapOf("id" to id, "body" to body))
+/** Page whose JS carries the chat actions for this thread: the group's page, or the two-person conversation's page. */
+fun socialChatPage(groupId: String?, peerId: String?): String = when {
+    groupId != null -> "$GROUPS_PAGE?group=$groupId"
+    peerId != null -> "/dashboard/messages/$peerId"
+    else -> CHAT_PAGE
 }
 
-suspend fun SiteBridge.socialDelete(group: Boolean, id: String) {
-    action(if (group) "deleteGroupMessage" else "deleteMessage", CHAT_PAGE, id)
+suspend fun SiteBridge.socialEdit(group: Boolean, id: String, body: String, page: String = CHAT_PAGE) {
+    action(if (group) "editGroupMessage" else "editMessage", page, mapOf("id" to id, "body" to body))
 }
 
-suspend fun SiteBridge.socialReact(group: Boolean, messageId: String, emoji: String): List<SocialReaction> {
-    val result = action("toggleReaction", CHAT_PAGE, mapOf("kind" to if (group) "GROUP" else "DM", "messageId" to messageId, "emoji" to emoji))
+suspend fun SiteBridge.socialDelete(group: Boolean, id: String, page: String = CHAT_PAGE) {
+    action(if (group) "deleteGroupMessage" else "deleteMessage", page, id)
+}
+
+suspend fun SiteBridge.socialReact(group: Boolean, messageId: String, emoji: String, page: String = CHAT_PAGE): List<SocialReaction> {
+    val result = action("toggleReaction", page, mapOf("kind" to if (group) "GROUP" else "DM", "messageId" to messageId, "emoji" to emoji))
     return (result as? JsonArray)?.map { it.decode<SocialReaction>() }.orEmpty()
 }
 
@@ -289,3 +377,22 @@ fun parseSocialReviews(flight: Flight): List<SocialReview> =
             role = card.firstText { it.type == "p" && it.className.trim() == "text-muted-foreground" }.orEmpty(),
         )
     }.filter { it.comment.isNotBlank() || it.reviewer.isNotBlank() }
+
+/** Unread counts for the header: the bell (notifications other than private messages) and the message icon. */
+object UnreadNotifications {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private val messageState = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val count: kotlinx.coroutines.flow.StateFlow<Int> = state
+    val messages: kotlinx.coroutines.flow.StateFlow<Int> = messageState
+
+    fun set(value: Int) { state.value = value.coerceAtLeast(0) }
+    fun setMessages(value: Int) { messageState.value = value.coerceAtLeast(0) }
+
+    /** Asks the site; keeps the last value when offline or logged out. */
+    suspend fun refresh(http: OkHttpClient) {
+        runCatching { socialNotifications(http) }.onSuccess {
+            set(it.bellUnread)
+            it.messagesUnread?.let(::setMessages)
+        }
+    }
+}

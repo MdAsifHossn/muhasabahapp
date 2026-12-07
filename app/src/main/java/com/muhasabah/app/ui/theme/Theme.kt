@@ -44,24 +44,25 @@ private val Type = Typography().let { t ->
 
 /** Restrained corners: cards 12–14 dp, never pill-shaped panels. */
 private val SoftShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(18.dp),
 )
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(12.dp),
 )
 
 /** The app's own defaults when no theme is chosen: a true dark (near-black + white text) and the site's light. */
-private val APP_DARK = MeTheme("app-dark", "ডার্ক", true, "dark", 0xFF050708, 0xFF0E1314, 0xFF5FC4C0, 0xFFA78BFA)
-private val APP_LIGHT = ME_THEMES.first { it.id == "noor-light" }
+// Default look when nobody chose a theme and no site theme is known: the brand (logo blue) theme.
+private val APP_DARK = ME_THEMES.first { it.id == "amalnama-night" }
+private val APP_LIGHT = ME_THEMES.first { it.id == "amalnama" }
 
 private fun c(v: Long) = Color(v)
 private fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
@@ -203,8 +204,11 @@ fun MuhasabahTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val mode by remember { MeSettings.themeMode(context) }.collectAsState()
     val themeId by remember { MeSettings.themeId(context) }.collectAsState()
+    val siteThemeId by remember { MeSettings.siteThemeId(context) }.collectAsState()
     val systemDark = isSystemInDarkTheme()
+    // Own theme first; then (on "ডিফল্ট") the site-wide theme Ustadhji published; then light/dark.
     val chosen = ME_THEMES.firstOrNull { it.id == themeId }
+        ?: if (mode == "system") ME_THEMES.firstOrNull { it.id == siteThemeId } else null
     val theme = chosen ?: when (mode) {
         "light" -> APP_LIGHT
         "dark" -> APP_DARK

@@ -27,6 +27,7 @@ class MuhasabahApplication : Application() {
         super.onCreate()
         http = buildHttpClient(this)
         site = com.muhasabah.app.data.site.SiteBridge(http)
+        site.onSiteTheme = { com.muhasabah.app.data.site.MeSettings.setSiteThemeId(this, it) }
         catalog = CatalogRepository(this)
         api = ContentApi(http)
         auth = AuthRepository(http, this)
