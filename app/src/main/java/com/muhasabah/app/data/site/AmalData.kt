@@ -178,8 +178,11 @@ fun parseAmalHistory(flight: Flight): AmalHistory {
 
 // ── Grid (/dashboard/amalnama/grid) ──────────────────────────────────────
 
-/** Website's grid windows (`?days=`). */
-val AMAL_GRID_RANGES = listOf("1" to "১ দিন", "7" to "৭ দিন", "30" to "৩০ দিন", "40" to "৪০ দিন", "all" to "সব সময়")
+/** Grid windows the app offers. "14" is not a website window: it loads "30" and keeps the last 14 days. */
+val AMAL_GRID_RANGES = listOf("7" to "৭ দিন", "14" to "১৪ দিন", "30" to "৩০ দিন", "40" to "৪০ দিন", "all" to "সব সময়")
+
+/** The website window to load for an app window. */
+fun amalSiteRange(days: String): String = if (days == "14") "30" else days
 
 enum class AmalCellState { DONE, PARTIAL, MISSED, NO_ENTRY, EXEMPT, OFF_DAY }
 
@@ -343,7 +346,7 @@ fun parseAmalGrid(flight: Flight): AmalGrid {
     return AmalGrid(
         title = headerTitle,
         eyebrow = t.getOrNull(0).orEmpty(),
-        badges = t.drop(3).takeWhile { it != AMAL_GRID_RANGES.first().second }.filter { it.length < 30 && !it.startsWith("আপনি শুধুমাত্র") },
+        badges = t.drop(3).takeWhile { it != "১ দিন" }.filter { it.length < 30 && !it.startsWith("আপনি শুধুমাত্র") },
         warning = t.firstOrNull { it.startsWith("আপনি শুধুমাত্র নিজের আমলনামা") },
         members = members,
         selectedMemberId = picker?.str("selectedId"),

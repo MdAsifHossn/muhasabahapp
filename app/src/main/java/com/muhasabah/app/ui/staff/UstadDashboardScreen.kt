@@ -66,6 +66,7 @@ import com.muhasabah.app.ui.common.nav
 import com.muhasabah.app.ui.common.rememberLoader
 import com.muhasabah.app.ui.theme.palette
 import com.muhasabah.app.ui.common.HeroCard
+import com.muhasabah.app.ui.dashboard.shown
 
 /** /dashboard/ustad — সদস্যদের আজকের অবস্থা. */
 @Composable
@@ -94,8 +95,6 @@ fun UstadDashboardScreen(asTab: Boolean = false) {
     }
 }
 
-private enum class BoardFilter { ALL, PENDING, ATTENTION, MALE, FEMALE }
-
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
@@ -107,13 +106,11 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
     val todayAvg = avg(submittedToday.map { it.todayPercent ?: 0.0 })
     val weekAvg = avg(visible.mapNotNull { it.weekPercent })
     val attention = members.filter { it.needsAttention }
-    val share = if (visible.isEmpty()) 0f else submittedToday.size.toFloat() / visible.size
     val brothers = members.count { it.gender == "MALE" }
     val sisters = members.count { it.gender == "FEMALE" }
     val topStreaks = members.filter { (it.streak?.current ?: 0) > 0 }.sortedByDescending { it.streak?.current ?: 0 }.take(5)
 
-    var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(BoardFilter.PENDING) }
+    var show by rememberSaveable { mutableStateOf(com.muhasabah.app.ui.dashboard.BoardShow.ALL) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var picked by androidx.compose.runtime.remember { mutableStateOf<StaffBoardMember?>(null) }
     picked?.let { m ->
@@ -121,39 +118,10 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
             com.muhasabah.app.ui.dashboard.MemberActions(m, true) { href -> picked = null; nav.openSite(href) }
         }
     }
-    val filtered = members.filter { m ->
-        (query.isBlank() || m.name.lowercase().contains(query.trim().lowercase())) && when (filter) {
-            BoardFilter.ALL -> true
-            BoardFilter.PENDING -> !m.hidden && m.todayStatus != "submitted"
-            BoardFilter.ATTENTION -> m.needsAttention
-            BoardFilter.MALE -> m.gender == "MALE"
-            BoardFilter.FEMALE -> m.gender == "FEMALE"
-        }
-    }
+    val filtered = members.shown(show)
 
     LazyColumn(contentPadding = StaffListPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text("প্রতিদিনের আমলনামা", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
-                        Text("আজকের জমার অবস্থা", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        if (data.dateLine.isNotBlank()) Text(data.dateLine, color = palette.onHeroMuted, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("${bn(submittedToday.size)}/${bn(visible.size)}", color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("আজ জমা দিয়েছেন", color = palette.onHeroMuted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { share },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
-                    color = palette.heroAccent,
-                    trackColor = palette.onHero.copy(alpha = 0.15f),
-                )
-            }
-        }
+        item { com.muhasabah.app.ui.dashboard.MemberCounts(members, show) { show = it; tab = 0 } }
         stickyHeader(key = "tabs") {
             androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("সদস্যরা", "সারসংক্ষেপ", "টুলস").forEachIndexed { i, label ->
@@ -191,21 +159,7 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
         if (tab == 0) if (members.isEmpty()) {
             item { StaffEmpty("এখনও কোনো সদস্য নেই", "সদস্যরা নিবন্ধন করলে এখানে দেখা যাবে।") }
         } else {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StaffSearchField(query, "সদস্যের নাম খুঁজুন", { query = it })
-                    StaffSegmented(
-                        filter,
-                        listOf(
-                            Triple(BoardFilter.ALL, "সবাই", members.size),
-                            Triple(BoardFilter.PENDING, "আজ বাকি", members.count { !it.hidden && it.todayStatus != "submitted" }),
-                            Triple(BoardFilter.ATTENTION, "মনোযোগ দরকার", attention.size),
-                            Triple(BoardFilter.MALE, "ভাইয়েরা", brothers),
-                            Triple(BoardFilter.FEMALE, "বোনেরা", sisters),
-                        ),
-                    ) { filter = it }
-                }
-            }
+            item { com.muhasabah.app.ui.dashboard.MemberDropdown(members) { picked = it } }
             if (filtered.isEmpty()) item { StaffEmpty("এই তালিকায় কোনো সদস্য নেই।") }
             if (filtered.isNotEmpty()) item {
                 SectionCard {

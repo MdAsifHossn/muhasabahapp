@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -36,7 +38,10 @@ fun UpdateCheck() {
     val http = app().http
     var release by remember { mutableStateOf<AppUpdater.Release?>(null) }
     LaunchedEffect(Unit) {
-        release = runCatching { AppUpdater.check(context, http) }.getOrNull()
+        // Every start: the banner on home needs to know about a newer version even after "পরে".
+        val latest = runCatching { AppUpdater.check(context, http, force = true) }.getOrNull()
+        AppUpdater.available = latest
+        release = latest?.takeIf { AppUpdater.shouldPrompt(context, it) }
     }
     release?.let { r -> UpdateDialog(r, onDismiss = { if (!r.required) { AppUpdater.skip(context, r); release = null } }) }
 }
@@ -102,4 +107,32 @@ fun UpdateDialog(release: AppUpdater.Release, onDismiss: () -> Unit) {
             if (!release.required && progress == null) TextButton(onClick = onDismiss) { Text("পরে") }
         },
     )
+}
+
+/** Shown at the top of home (and the amalnama tab) while a newer version is waiting to be installed. */
+@Composable
+fun UpdateBanner(modifier: Modifier = Modifier) {
+    val release = AppUpdater.available ?: return
+    var open by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(
+        onClick = { open = true },
+        modifier = modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = scheme.primaryContainer,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = scheme.onPrimaryContainer)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("নতুন সংস্করণ ${release.versionName.ifBlank { release.versionCode.toString() }} এসেছে", style = MaterialTheme.typography.titleSmall, color = scheme.onPrimaryContainer)
+                Text("এখন আছে ${AppUpdater.currentName} — চাপ দিয়ে আপডেট করুন", style = MaterialTheme.typography.labelSmall, color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
+            }
+            Button(onClick = { open = true }) { Text("আপডেট") }
+        }
+    }
+    if (open) UpdateDialog(release, onDismiss = { open = false })
 }

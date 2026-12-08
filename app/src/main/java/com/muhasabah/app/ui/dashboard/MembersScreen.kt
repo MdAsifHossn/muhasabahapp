@@ -58,8 +58,6 @@ const val MEMBERS_PATH = "/dashboard/members"
 /** Result of `/dashboard/members`; `supported = false` until the website update is deployed. */
 private class MembersPage(val supported: Boolean, val board: StaffUstadDashboard, val leaders: List<LeaderMember> = emptyList())
 
-private enum class Show { ALL, PENDING, DONE }
-
 /**
  * সদস্যরা tab for every member: everyone's today status and khata (read-only), from the website's
  * "সবার আমলনামা" page. Members who hid their amalnama show as গোপন.
@@ -103,51 +101,13 @@ fun MembersScreen() {
 
 @Composable
 private fun MembersBody(members: List<StaffBoardMember>, onPick: (StaffBoardMember) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var show by rememberSaveable { mutableStateOf(Show.ALL) }
-    val visible = members.filter { !it.hidden }
-    val done = visible.count { it.todayStatus == "submitted" }
-    val list = members
-        .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
-        .filter {
-            when (show) {
-                Show.ALL -> true
-                Show.PENDING -> !it.hidden && it.todayStatus != "submitted"
-                Show.DONE -> it.todayStatus == "submitted"
-            }
-        }
+    var show by rememberSaveable { mutableStateOf(BoardShow.ALL) }
+    val list = members.shown(show)
         .sortedWith(compareBy<StaffBoardMember> { it.hidden }.thenBy { it.todayStatus != "submitted" }.thenBy { it.name })
 
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            HeroCard(shape = RoundedCornerShape(14.dp), padding = 18.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("আজকের জমা", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
-                        Text("সদস্যদের আমলনামা", color = palette.onHero, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
-                    Text("${bn(done)}/${bn(visible.size)}", color = palette.heroAccent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(
-                    progress = { if (visible.isEmpty()) 0f else done.toFloat() / visible.size },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                    color = palette.heroAccent,
-                    trackColor = palette.onHero.copy(alpha = 0.15f),
-                    drawStopIndicator = {},
-                )
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StaffSearchField(query, "সদস্যের নাম খুঁজুন", { query = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(Show.ALL to "সবাই", Show.PENDING to "আজ বাকি", Show.DONE to "জমা দিয়েছেন").forEach { (k, label) ->
-                        FilterChip(selected = show == k, onClick = { show = k }, label = { Text(label) })
-                    }
-                }
-            }
-        }
+        item { MemberCounts(members, show) { show = it } }
+        item { MemberDropdown(members) { if (!it.hidden) onPick(it) } }
         item {
             SectionCard {
                 Column {

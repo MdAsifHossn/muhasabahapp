@@ -13,7 +13,7 @@ import com.muhasabah.app.ui.common.nav
 private val MEMBER_ID = Regex("^[a-fA-F\\d]{24}$")
 
 internal fun amalGridRoute(days: String?, member: String? = null): String {
-    val d = days?.takeIf { k -> AMAL_GRID_RANGES.any { it.first == k } } ?: "7"
+    val d = days?.takeIf { k -> AMAL_GRID_RANGES.any { it.first == k } || k == "month" } ?: "7"
     return "amal/grid?days=$d" + (member?.let { "&member=$it" } ?: "")
 }
 

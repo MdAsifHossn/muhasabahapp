@@ -123,6 +123,7 @@ fun DashboardHomeScreen(user: SessionUser, onLogout: () -> Unit) {
                 val isStaff = staff || home.isStaff
                 val isAdmin = !isStaff && home.isAmalAdmin
                 LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (com.muhasabah.app.update.AppUpdater.available != null) item { com.muhasabah.app.update.UpdateBanner() }
                     item { Appear(0) { TodayHero(home, nav::open, nav::openSite) } }
                     if (home.stats.isNotEmpty()) item { Appear(1) { StatRow(home) } }
                     if (isStaff || isAdmin) item { Appear(2) { StaffTodayCard(full = true) } }
@@ -198,46 +199,38 @@ private fun BarIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
 @Composable
 private fun TodayHero(home: DashboardHome, open: (String) -> Unit, openSite: (String) -> Unit) {
     val p = palette
-    HeroCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(if (home.todaySubmitted) p.success else p.heroCta),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(if (home.todaySubmitted) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (home.todaySubmitted) Color.White else p.onHeroCta, modifier = Modifier.size(28.dp))
+    val streak = com.muhasabah.app.ui.common.takbirStreakOf(home.streakLines)
+    HeroCard(padding = 16.dp) {
+        // Headline: the takbir-e-ula streak; today's status as a small pill.
+        if (streak != null) {
+            com.muhasabah.app.ui.common.StreakHeroBlock(streak, Modifier.fillMaxWidth()) {
+                com.muhasabah.app.ui.common.TodayStatusPill(home.todaySubmitted, home.todayStarted)
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(home.todayTitle, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(home.todayNote.ifBlank { "প্রতিদিনের আমলনামা" }, color = p.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(home.todayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(home.todayNote.ifBlank { "প্রতিদিনের আমলনামা" }, color = p.onHeroMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                com.muhasabah.app.ui.common.TodayStatusPill(home.todaySubmitted, home.todayStarted)
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        // Full-width main button (it was squeezed to "আ…" next to three tiles), then a short row of chips.
         HeroButton(
-            when {
-                home.todaySubmitted -> "আজকের আমলনামা দেখুন"
-                home.todayStarted -> "খসড়া শেষ করুন"
-                else -> "আজকের আমলনামা পূরণ করুন"
-            },
-            Icons.Rounded.EditNote,
-            Modifier.fillMaxWidth(),
-        ) { open("amalnama/today") }
-        Spacer(Modifier.height(10.dp))
+                when {
+                    home.todaySubmitted -> "আজকেরটা দেখুন"
+                    home.todayStarted -> "খসড়া শেষ করুন"
+                    else -> "আজকের আমলনামা পূরণ"
+                },
+                Icons.Rounded.EditNote,
+                Modifier.fillMaxWidth(),
+            ) { open("amalnama/today") }
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroMini("গতকাল", Icons.Rounded.Today, Modifier.weight(1f)) { open("amalnama/yesterday") }
-            HeroMini("আমলের খাতা", Icons.Rounded.GridView, Modifier.weight(1f)) { openSite("/dashboard/amalnama/grid") }
+            HeroMini("খাতা", Icons.Rounded.GridView, Modifier.weight(1f)) { openSite("/dashboard/amalnama/grid") }
             HeroMini("ইতিহাস", Icons.Rounded.History, Modifier.weight(1f)) { openSite("/dashboard/amalnama/history") }
-        }
-        val streak = streakSummary(home.streakLines)
-        if (streak != null) {
-            Spacer(Modifier.height(12.dp))
-            HeroGlass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = p.heroAccent, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(streak, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
         }
     }
 }
@@ -246,31 +239,15 @@ private fun TodayHero(home: DashboardHome, open: (String) -> Unit, openSite: (St
 private fun HeroMini(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val p = palette
     HeroGlass(modifier.bounceClick(onClick = onClick), shape = RoundedCornerShape(10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = p.heroAccent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(3.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = p.heroAccent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
     }
 }
 
-/** "পাঁচ ওয়াক্তে তাকবীরে উলা টানা ৩ দিন · সর্বোচ্চ ৯ · আজ ০/৫" from the streak card's text pieces. */
-private fun streakSummary(lines: List<String>): String? {
-    if (lines.isEmpty()) return null
-    val text = lines.joinToString(" ").replace(" / ", "/").replace(Regex("\\s+"), " ").trim()
-    val head = text.substringBefore("সর্বোচ্চ").trim()
-    val best = Regex("সর্বোচ্চ ([০-৯0-9]+)").find(text)?.groupValues?.get(1)
-    val todayPart = Regex("আজ ([০-৯0-9]+/[০-৯0-9]+)").find(text)?.groupValues?.get(1)
-    return listOfNotNull(head.ifBlank { null }, best?.let { "সর্বোচ্চ $it" }, todayPart?.let { "আজ $it ওয়াক্ত" }).joinToString(" · ")
-}
-
 private val SHORT_LABELS = mapOf("টানা জমা" to "টানা জমা", "গড় সম্পন্নতা" to "গড়", "জমা দেওয়া দিন" to "জমা দিন", "সম্পন্ন আমল" to "সম্পন্ন")
-
-/** "টানা ৪ দিন" from the takbir-e-ula streak card, as a stat. */
-private fun takbirStreak(lines: List<String>): String? {
-    val text = lines.joinToString(" ").replace(Regex("\\s+"), " ")
-    return Regex("টানা ([০-৯0-9]+) দিন").find(text)?.groupValues?.get(1)?.let { "$it দিন" }
-}
 
 @Composable
 private fun StatRow(home: DashboardHome) {
@@ -278,7 +255,6 @@ private fun StatRow(home: DashboardHome) {
     val accents = listOf(p.orange.tuned(), MaterialTheme.colorScheme.primary, p.info.tuned(), p.success.tuned())
     val pills = buildList {
         home.stats.take(4).forEachIndexed { i, s -> add(Triple(s.value, SHORT_LABELS[s.label] ?: s.label, accents[i % accents.size])) }
-        takbirStreak(home.streakLines)?.let { add(1.coerceAtMost(size), Triple(it, "টানা তাকবীর", p.violet.tuned())) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         pills.forEach { (value, label, accent) -> StatPill(value, label, Modifier.weight(1f), accent) }
@@ -474,38 +450,8 @@ private fun MemberSearch(members: List<StaffBoardMember>, onPick: (StaffBoardMem
 }
 
 @Composable
-internal fun MemberActions(m: StaffBoardMember, full: Boolean, reviewer: Boolean = true, open: (String) -> Unit) {
-    val p = palette
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(m.name, style = MaterialTheme.typography.titleLarge)
-        Text(
-            listOfNotNull(
-                m.weekPercent?.let { "৭ দিনের গড় ${bn(Math.round(it))}%" },
-                "শেষ জমা: ${m.lastSubmitted ?: "কখনো নয়"}",
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        val actions = listOf(
-            Triple("আমলের খাতা (৭ দিন)", "/dashboard/amalnama/grid?member=${m.id}&days=7", Icons.Rounded.GridView) to MaterialTheme.colorScheme.primary,
-            Triple("আমলের খাতা (৩০ দিন)", "/dashboard/amalnama/grid?member=${m.id}&days=30", Icons.Rounded.Today) to p.success.tuned(),
-            Triple("বার্তা পাঠান", "/dashboard/messages/${m.id}", Icons.Rounded.Forum) to p.violet.tuned(),
-            Triple("রিভিউ লিখুন", "/dashboard/ustad/reviews?member=${m.id}", Icons.Rounded.RateReview) to p.orange.tuned(),
-        ).filter { reviewer || !(it.first.second.startsWith("/dashboard/ustad/") || it.first.second.startsWith("/dashboard/messages/")) }
-        actions.forEach { (a, tint) ->
-            AppCard(Modifier.fillMaxWidth(), onClick = { open(a.second) }, padding = 12.dp, elevation = 3.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(a.third, tint, size = 38.dp, iconSize = 20.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(a.first, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-}
+internal fun MemberActions(m: StaffBoardMember, full: Boolean, reviewer: Boolean = true, open: (String) -> Unit) =
+    MemberDetail(MemberInfo.of(m), reviewer, open)
 
 // ── Notices & review ─────────────────────────────────────────────────────
 

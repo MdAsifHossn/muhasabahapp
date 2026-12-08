@@ -1,5 +1,9 @@
 package com.muhasabah.app.ui.staff
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -94,7 +98,7 @@ private sealed interface UserEditor {
 private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () -> Unit, refresh: () -> Unit) {
     val site = app().site
     val runner = rememberStaffRunner(refresh)
-    var query by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var role by rememberSaveable { mutableStateOf("ALL") }
     var gender by rememberSaveable { mutableStateOf("ALL") }
     var editor by remember { mutableStateOf<UserEditor?>(null) }
@@ -103,10 +107,8 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
     }
 
     val users = data.users
-    val needle = query.trim().lowercase()
-    val filtered = users.filter {
-        (role == "ALL" || it.role == role) && (gender == "ALL" || it.gender == gender) &&
-            (needle.isEmpty() || "${it.name} ${it.email}".lowercase().contains(needle))
+    val filtered = if (picked != null) users.filter { it.id == picked } else users.filter {
+        (role == "ALL" || it.role == role) && (gender == "ALL" || it.gender == gender)
     }
     val unset = users.count { it.gender == "OTHER" }
 
@@ -118,15 +120,12 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
             )
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StaffStatTile("মোট ব্যবহারকারী", bn(users.size), null, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                    StaffStatTile("উস্তাদজি", bn(users.count { it.role == "USTADH" }), null, StaffGold, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StaffStatTile("সাধারণ সদস্য", bn(users.count { it.role == "MEMBER" }), null, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StaffStatTile("নিষ্ক্রিয়", bn(users.count { !it.isActive }), null, StaffDanger, Modifier.weight(1f))
-                }
+            // Four counts in one row.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniStat("মোট", users.size, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                MiniStat("উস্তাদজি", users.count { it.role == "USTADH" }, StaffGold, Modifier.weight(1f))
+                MiniStat("সদস্য", users.count { it.role == "MEMBER" }, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                MiniStat("নিষ্ক্রিয়", users.count { !it.isActive }, StaffDanger, Modifier.weight(1f))
             }
         }
         if (unset > 0) item {
@@ -137,18 +136,18 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
                 )
             }
         }
-        item { StaffSearchField(query, "নাম বা ইমেইল দিয়ে খুঁজুন", { query = it }) }
-        item {
-            StaffSegmented(role, listOf(
-                Triple("ALL", "সব রোল", users.size),
-                Triple("MEMBER", STAFF_ROLE_LABELS.getValue("MEMBER"), users.count { it.role == "MEMBER" }),
-                Triple("USTADH", STAFF_ROLE_LABELS.getValue("USTADH"), users.count { it.role == "USTADH" }),
-            )) { role = it }
-        }
-        item {
-            StaffSegmented(gender, listOf(
-                Triple("ALL", "সবাই", null), Triple("MALE", "ভাই (পুরুষ)", null), Triple("FEMALE", "বোন (নারী)", null), Triple("OTHER", "লিঙ্গ নির্ধারিত নয়", null),
-            )) { gender = it }
+        item { UserDropdown(users, picked) { picked = it } }
+        if (picked == null) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StaffSelect("রোল", role, listOf(
+                    "ALL" to "সব রোল (${bn(users.size)})",
+                    "MEMBER" to "${STAFF_ROLE_LABELS.getValue("MEMBER")} (${bn(users.count { it.role == "MEMBER" })})",
+                    "USTADH" to "${STAFF_ROLE_LABELS.getValue("USTADH")} (${bn(users.count { it.role == "USTADH" })})",
+                ), { role = it }, Modifier.weight(1f))
+                StaffSelect("লিঙ্গ", gender, listOf(
+                    "ALL" to "সবাই", "MALE" to "ভাই", "FEMALE" to "বোন", "OTHER" to "নির্ধারিত নয়",
+                ), { gender = it }, Modifier.weight(1f))
+            }
         }
         if (filtered.isEmpty()) item { StaffEmpty("কোনো ব্যবহারকারী পাওয়া যায়নি।") }
         items(filtered, key = { it.id }) { u ->
@@ -160,12 +159,16 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(u.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                when (u.gender) {
+                                    "MALE" -> Text(" (ভাই)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                    "FEMALE" -> Text(" (বোন)", style = MaterialTheme.typography.labelMedium, color = StaffFemale, fontWeight = FontWeight.SemiBold)
+                                }
                                 if (u.id == data.currentUserId) Text(" (আপনি)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(u.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
                                 StaffPill(STAFF_ROLE_LABELS[u.role] ?: u.role, if (u.role == "USTADH") StaffGold else MaterialTheme.colorScheme.onSurfaceVariant)
-                                StaffPill(STAFF_GENDER_LABELS[u.gender] ?: u.gender, when (u.gender) { "FEMALE" -> StaffFemale; "MALE" -> MaterialTheme.colorScheme.primary; else -> StaffWarning })
+                                if (u.gender != "MALE" && u.gender != "FEMALE") StaffPill("লিঙ্গ নির্ধারিত নয়", StaffWarning)
                                 if (!u.isActive) StaffPill("নিষ্ক্রিয়", StaffDanger)
                                 if (u.hideAmalnama) StaffPill("আমলনামা গোপন", MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.VisibilityOff)
                                 if (u.role == "MEMBER" && u.groupCreator) StaffPill("গ্রুপ নির্মাতা")
@@ -260,6 +263,69 @@ private fun UsersBody(data: StaffUsers, creating: Boolean, onCreateClosed: () ->
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                     modifier = Modifier.weight(1f),
                 ) { Text(if (runner.busy) "মুছছে…" else "স্থায়ীভাবে মুছুন") }
+            }
+        }
+    }
+}
+
+/** Small count tile; four fit in one row. */
+@Composable
+private fun MiniStat(label: String, value: Int, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(bn(value), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Every user in one list: "নাম (ভাই)"; picking one shows only that user. */
+@Composable
+private fun UserDropdown(users: List<StaffUser>, picked: String?, onPick: (String?) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    val current = users.firstOrNull { it.id == picked }
+    fun word(g: String) = when (g) { "MALE" -> " (ভাই)"; "FEMALE" -> " (বোন)"; else -> "" }
+    androidx.compose.foundation.layout.Box {
+        Surface(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = scheme.surfaceContainerHigh,
+            border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Groups, contentDescription = null, tint = scheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    current?.let { it.name + word(it.gender) } ?: "সব ব্যবহারকারী (${bn(users.size)})",
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                if (current != null) IconButton(onClick = { onPick(null) }, modifier = Modifier.padding(0.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "সবাই দেখান")
+                } else Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 420.dp)) {
+            androidx.compose.material3.DropdownMenuItem(text = { Text("সব ব্যবহারকারী", fontWeight = FontWeight.Bold) }, onClick = { open = false; onPick(null) })
+            users.sortedBy { it.name }.forEach { u ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(u.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Text(word(u.gender), style = MaterialTheme.typography.labelMedium, color = if (u.gender == "FEMALE") StaffFemale else scheme.primary)
+                            if (u.role == "USTADH") Text(" · উস্তাদজি", style = MaterialTheme.typography.labelSmall, color = StaffGold)
+                            if (!u.isActive) Text(" · নিষ্ক্রিয়", style = MaterialTheme.typography.labelSmall, color = StaffDanger)
+                        }
+                    },
+                    onClick = { open = false; onPick(u.id) },
+                )
             }
         }
     }

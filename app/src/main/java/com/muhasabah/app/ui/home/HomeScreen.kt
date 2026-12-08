@@ -282,6 +282,7 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (com.muhasabah.app.update.AppUpdater.available != null) item { com.muhasabah.app.update.UpdateBanner() }
         item {
             HomeHero(
                 today = now.toLocalDate(),
@@ -390,47 +391,41 @@ private fun HomeHero(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        HeroGlass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val done = status?.todaySubmitted == true
-                    Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(if (done) p.success.copy(alpha = 0.9f) else p.heroCta),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.TaskAlt, contentDescription = null, tint = if (done) Color.White else p.onHeroCta, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(14.dp))
+        HeroGlass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val streak = status?.let { com.muhasabah.app.ui.common.takbirStreakOf(it.streakLines) }
+                if (loggedIn && streak != null) {
+                    // The app's headline: how many days in a row with takbir-e-ula in all five waqt.
+                    com.muhasabah.app.ui.common.StreakHeroBlock(streak, Modifier.fillMaxWidth()) {
+                        com.muhasabah.app.ui.common.TodayStatusPill(status.todaySubmitted, status.todayStarted)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when {
-                                !loggedIn -> "আজকের আমলনামা"
-                                status == null -> "আজকের আমলনামা"
-                                else -> status.todayTitle
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            when {
-                                !loggedIn -> "লগইন করে প্রতিদিনের হিসাব রাখুন"
-                                status == null -> "প্রতিদিনের আমল পূরণ করুন"
-                                else -> status.stats.firstOrNull()?.let { "${it.label}: ${it.value}" } ?: "প্রতিদিনের আমল পূরণ করুন"
-                            },
-                            color = p.onHeroMuted,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.muhasabah.app.ui.common.FlameBadge(40.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (!loggedIn) "তাকবীরে উলা — টানা কত দিন?" else status?.todayTitle ?: "আজকের আমলনামা",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (!loggedIn) "লগইন করে প্রতিদিনের হিসাব রাখুন" else "প্রতিদিনের আমল পূরণ করুন",
+                                color = p.onHeroMuted,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 if (loggedIn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HeroButton(if (status?.todaySubmitted == true) "দেখুন" else "পূরণ করুন", Icons.Rounded.EditNote, Modifier.weight(1f), onClick = onFill)
-                        HeroButton("খাতা দেখুন", Icons.Rounded.GridView, Modifier.weight(1f), primary = false, onClick = onKhata)
+                        HeroButton(if (status?.todaySubmitted == true) "আমলনামা দেখুন" else "আমলনামা পূরণ", Icons.Rounded.EditNote, Modifier.weight(1f), onClick = onFill)
+                        HeroButton("খাতা", Icons.Rounded.GridView, Modifier.weight(0.7f), primary = false, onClick = onKhata)
                     }
                 } else {
                     HeroButton("লগইন / নিবন্ধন", Icons.AutoMirrored.Rounded.Login, Modifier.fillMaxWidth(), onClick = onLogin)

@@ -19,8 +19,8 @@ android {
         applicationId = "com.muhasabah.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "2.4"
+        versionCode = 7
+        versionName = "2.5"
     }
 
     // Release signing: your own key from ../keystore.properties (git-ignored; storeFile, storePassword,

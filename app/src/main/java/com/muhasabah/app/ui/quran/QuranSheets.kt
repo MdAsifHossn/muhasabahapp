@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.quran
 
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -263,23 +264,27 @@ internal fun QuranSettingsSheet(prefs: QuranReadPrefs, onChange: (QuranReadPrefs
 
             SettingsSection("বাংলা অনুবাদ") {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.muhasabah.app.data.quran.QuranTranslations.all.forEach { t ->
-                        val hint = listOfNotNull(
-                            t.by.takeIf { it.isNotBlank() },
-                            if (com.muhasabah.app.data.quran.QuranTranslations.isOnPhone(context, t.id)) null else "প্রথমবার ইন্টারনেট থেকে নামবে",
-                        ).joinToString(" · ").ifBlank { null }
-                        OptionRow(t.name, hint, prefs.translation == t.id) { onChange(prefs.copy(translation = t.id)) }
-                    }
-                }
+                val all = com.muhasabah.app.data.quran.QuranTranslations.all
+                val current = all.firstOrNull { it.id == prefs.translation } ?: all.first()
+                PickerDropdown(
+                    title = current.name,
+                    subtitle = listOfNotNull(
+                        current.by.takeIf { it.isNotBlank() },
+                        if (com.muhasabah.app.data.quran.QuranTranslations.isOnPhone(context, current.id)) null else "প্রথমবার ইন্টারনেট থেকে নামবে",
+                    ).joinToString(" · ").ifBlank { null },
+                    options = all.map { Triple(it.id, it.name, it.by.takeIf { b -> b.isNotBlank() }) },
+                    selected = current.id,
+                ) { onChange(prefs.copy(translation = it)) }
             }
 
             SettingsSection("তিলাওয়াত") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    QuranReciters.forEach { r ->
-                        OptionRow(r.name, null, prefs.validReciter == r.id) { onChange(prefs.copy(reciter = r.id)) }
-                    }
-                }
+                val reciter = QuranReciters.firstOrNull { it.id == prefs.validReciter } ?: QuranReciters.first()
+                PickerDropdown(
+                    title = reciter.name,
+                    subtitle = null,
+                    options = QuranReciters.map { Triple(it.id, it.name, null) },
+                    selected = reciter.id,
+                ) { onChange(prefs.copy(reciter = it)) }
                 Spacer(Modifier.height(10.dp))
                 Text("গতি", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Segmented(QuranReadPrefs.SPEEDS.map { speedLabel(it) }, QuranReadPrefs.SPEEDS.indexOf(prefs.speed)) { onChange(prefs.copy(speed = QuranReadPrefs.SPEEDS[it])) }
@@ -304,10 +309,48 @@ private fun OptionGrid(options: List<Triple<String, String, String>>, selected: 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (value, label, hint) ->
-                    OptionRow(label, hint, selected == value, Modifier.weight(1f)) { onSelect(value) }
+                row.forEach { (value, label, _) ->
+                    OptionRow(label, null, selected == value, Modifier.weight(1f)) { onSelect(value) }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** One field showing the current choice; tapping opens the whole list (translation, reciter). */
+@Composable
+private fun PickerDropdown(title: String, subtitle: String?, options: List<Triple<String, String, String?>>, selected: String, onSelect: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small,
+            color = scheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 380.dp)) {
+            options.forEach { (id, label, hint) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(label, fontWeight = if (id == selected) FontWeight.Bold else FontWeight.Normal, color = if (id == selected) scheme.primary else scheme.onSurface)
+                            if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    },
+                    trailingIcon = { if (id == selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp)) },
+                    onClick = { open = false; onSelect(id) },
+                )
             }
         }
     }

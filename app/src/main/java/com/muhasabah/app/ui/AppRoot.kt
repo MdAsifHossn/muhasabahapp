@@ -1,5 +1,13 @@
 package com.muhasabah.app.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -27,6 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -115,6 +126,8 @@ private val siteLinks: List<SiteLink> by lazy {
     dashboardLinks + amalLinks + socialLinks + meLinks + pagesLinks + staffLinks + quranLinks + coreLinks
 }
 
+private const val TAB_SLIDE_MS = 320
+
 @Composable
 fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
     val nav = rememberNavController()
@@ -174,14 +187,67 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
             com.muhasabah.app.update.UpdateCheck()
             // consumeWindowInsets: the bottom bar already sits above the system navigation bar, so screens'
             // own Scaffolds / navigationBarsPadding must not add that inset a second time (the empty strip above the bar).
-            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            // On a tab's first page a sideways swipe moves to the next / previous tab (like most apps):
+            // finger to the left → next tab (হোম → কুরআন → হাদীস → সদস্যরা → আমলনামা), to the right → back.
+            // Rows that scroll sideways themselves (chips, cards) keep their swipe.
+            // The page follows the finger; let go past a third of the way (or with a quick flick) and the next tab
+            // slides in from that side, otherwise it springs back. No neighbour at the ends: a small rubber-band pull.
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+            val swipe = if (showBar) Modifier.pointerInput(route, tabs) {
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                val i = tabs.indexOfFirst { it.route == route }
+                val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                var raw = 0f
+                fun shown(x: Float): Float {
+                    val edge = (x > 0 && i <= 0) || (x < 0 && i >= tabs.lastIndex)
+                    return if (edge) x * 0.18f else x * 0.55f
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { raw = 0f; tracker.resetTracking() },
+                    onDragEnd = {
+                        val v = tracker.calculateVelocity().x
+                        val next = when {
+                            (raw < -width / 3 || v < -1400f) && raw < 0 -> i + 1
+                            (raw > width / 3 || v > 1400f) && raw > 0 -> i - 1
+                            else -> i
+                        }
+                        if (i >= 0 && next != i && next in tabs.indices) {
+                            nav.switchTab(tabs[next].route)
+                            scope.launch { drag.animateTo(0f, androidx.compose.animation.core.tween(TAB_SLIDE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                        } else {
+                            scope.launch { drag.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                        }
+                    },
+                    onDragCancel = { scope.launch { drag.animateTo(0f) } },
+                    onHorizontalDrag = { change, dx ->
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        raw += dx
+                        scope.launch { drag.snapTo(shown(raw)) }
+                    },
+                )
+            } else Modifier
+            val tabIndex: (androidx.navigation.NavBackStackEntry) -> Int = { e -> tabs.indexOfFirst { it.route == e.destination.route } }
+            Box(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).then(swipe)
+                    .graphicsLayer { translationX = drag.value },
+            ) {
                 NavHost(
                     nav,
                     startDestination = "home",
-                    enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it / 10 } },
-                    exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) },
-                    popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { -it / 10 } },
-                    popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240)) { it / 10 } },
+                    // Tab to tab: the whole page slides in from the side of the tab you go to.
+                    enterTransition = {
+                        val from = tabIndex(initialState); val to = tabIndex(targetState)
+                        if (from >= 0 && to >= 0) slideInHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { if (to > from) it else -it }
+                        else fadeIn(tween(240)) + slideInHorizontally(tween(280)) { it / 10 }
+                    },
+                    exitTransition = {
+                        val from = tabIndex(initialState); val to = tabIndex(targetState)
+                        if (from >= 0 && to >= 0) slideOutHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { if (to > from) -it / 3 else it / 3 } + fadeOut(tween(TAB_SLIDE_MS))
+                        else fadeOut(tween(180))
+                    },
+                    popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280)) { -it / 10 } },
+                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { it / 10 } },
                 ) {
                     coreGraph(nav)
                     dashboardGraph()

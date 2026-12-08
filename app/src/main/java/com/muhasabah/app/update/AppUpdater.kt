@@ -7,6 +7,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.muhasabah.app.BuildConfig
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -42,6 +44,13 @@ object AppUpdater {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** A newer release found at start-up; the home screens show an update banner until it is installed. */
+    var available by androidx.compose.runtime.mutableStateOf<Release?>(null)
+
+    /** Whether to pop up the dialog for [release] (not when the user chose "পরে" for this version, unless it is required). */
+    fun shouldPrompt(context: Context, release: Release): Boolean =
+        release.required || context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("skipped", 0) != release.versionCode
 
     val currentName: String get() = BuildConfig.VERSION_NAME
     val currentCode: Int get() = BuildConfig.VERSION_CODE

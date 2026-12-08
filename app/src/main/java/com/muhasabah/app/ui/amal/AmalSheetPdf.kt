@@ -23,7 +23,7 @@ import java.time.LocalDate
 /**
  * আমলনামার ছক — A4 portrait, like the paper khata: one row per amal, one column per day (7 / 14 / 30 days from a
  * chosen date). Days the member already filled in show their marks; the rest stay empty to fill in by hand.
- * App-branded header only. Print colours are fixed (paper is always light), independent of the app theme.
+ * Plain header (no filled band) to save printer ink. Print colours are fixed (paper is always light), independent of the app theme.
  */
 object AmalSheetPdf {
     private const val W = 595 // A4 portrait, PostScript points
@@ -35,8 +35,8 @@ object AmalSheetPdf {
     private const val LINE = 0xFFB9C6C3.toInt()
     private const val HEAD = 0xFFE7F0EE.toInt()
     private const val BRAND = 0xFF0F5257.toInt()
-    private const val BRAND_SOFT = 0xFFD5E8E5.toInt()
-    private const val FRIDAY = 0xFFF3ECD9.toInt()
+    private const val BRAND_SOFT = 0xFFEDF4F3.toInt()
+    private const val FRIDAY = 0xFFF8F3E6.toInt()
     private const val ZEBRA = 0xFFF8FAF9.toInt()
     private const val DONE = 0xFF15803D.toInt()
     private const val PARTIAL = 0xFFB45309.toInt()
@@ -74,33 +74,30 @@ object AmalSheetPdf {
         val end = start.plusDays(days - 1L)
         val dates = (0 until days).map { start.plusDays(it.toLong()) }
 
-        // ── Header band: logo, app name, member and period ──
-        val bandH = 62f
-        box.color = BRAND
-        c.drawRoundRect(RectF(M, M, W - M, M + bandH), 12f, 12f, box)
-        box.color = 0x22FFFFFF
-        c.drawCircle(W - M - 40f, M + 8f, 46f, box)
-        c.drawCircle(W - M - 110f, M + bandH, 26f, box)
-        var tx = M + 14f
+        // ── Header: plain (no filled band — saves printer ink): small logo, name, period, one thin rule ──
+        val bandH = 46f
+        var tx = M
         if (logo != null) {
-            val s = 42f
-            val r = RectF(M + 12f, M + (bandH - s) / 2, M + 12f + s, M + (bandH + s) / 2)
+            val s = 30f
+            val r = RectF(M, M + 4f, M + s, M + 4f + s)
             c.save()
-            c.clipPath(android.graphics.Path().apply { addRoundRect(r, 10f, 10f, android.graphics.Path.Direction.CW) })
+            c.clipPath(android.graphics.Path().apply { addRoundRect(r, 7f, 7f, android.graphics.Path.Direction.CW) })
             c.drawBitmap(logo, null, r, Paint(Paint.FILTER_BITMAP_FLAG))
             c.restore()
-            tx = r.right + 12f
+            tx = r.right + 10f
         }
-        bold.color = 0xFFFFFFFF.toInt(); bold.textSize = 19f
-        c.drawText("আমলনামা", tx, M + 28f, bold)
-        text.color = 0xDDFFFFFF.toInt(); text.textSize = 9.5f
-        c.drawText("প্রতিদিনের আমলের হিসাব", tx, M + 45f, text)
+        bold.color = BRAND; bold.textSize = 17f
+        c.drawText("আমলনামা", tx, M + 20f, bold)
+        text.color = MUTED; text.textSize = 9f
+        c.drawText("প্রতিদিনের আমলের হিসাব", tx, M + 33f, text)
         val period = "${dateLabel(start)} — ${dateLabel(end)}"
-        bold.textSize = 10.5f
-        c.drawText(period, W - M - 14f - bold.measureText(period), M + 28f, bold)
+        bold.color = INK; bold.textSize = 10.5f
+        c.drawText(period, W - M - bold.measureText(period), M + 20f, bold)
         text.textSize = 9f
         val span = "${bn(days)} দিন"
-        c.drawText(span, W - M - 14f - text.measureText(span), M + 45f, text)
+        c.drawText(span, W - M - text.measureText(span), M + 33f, text)
+        val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND; style = Paint.Style.STROKE; strokeWidth = 0.8f }
+        c.drawLine(M, M + bandH - 4f, W - M, M + bandH - 4f, rule)
 
         // Name line (filled from the account; a writing line when blank).
         val nameY = M + bandH + 22f

@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,28 +100,40 @@ private fun matches(surah: Surah, query: String): Boolean {
     return normalizeQuery("${surah.banglaName} ${surah.englishName} ${surah.englishMeaning} ${surah.banglaMeaning}").contains(query)
 }
 
-/** Medallion with a number (8-point star outline); also used by Hadith, Dua and Names lists. */
+/** Rub el Hizb style medallion (two overlapping squares) with the number; also used by Hadith, Dua and Names lists. */
 @Composable
 fun NumberBadge(number: Int) {
     val color = MaterialTheme.colorScheme.primary
-    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+    val accent = MaterialTheme.colorScheme.tertiary
+    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
-            val outer = size.minDimension / 2f - 1.dp.toPx()
-            val inner = outer * 0.84f
-            val path = Path()
-            for (i in 0 until 16) {
-                val r = if (i % 2 == 0) outer else inner
-                val a = Math.toRadians(i * 22.5 - 90.0)
-                val x = c.x + (r * cos(a)).toFloat()
-                val y = c.y + (r * sin(a)).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            val r = size.minDimension / 2f - 1.5.dp.toPx()
+            fun square(rot: Double): Path {
+                val path = Path()
+                for (i in 0 until 4) {
+                    val a = Math.toRadians(rot + i * 90.0)
+                    val x = c.x + (r * cos(a)).toFloat()
+                    val y = c.y + (r * sin(a)).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                return path
             }
-            path.close()
-            drawPath(path, color.copy(alpha = 0.08f))
-            drawPath(path, color.copy(alpha = 0.4f), style = Stroke(width = 1.4.dp.toPx()))
+            val a = square(0.0)
+            val b = square(45.0)
+            val fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(color.copy(alpha = 0.16f), accent.copy(alpha = 0.10f)),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+            )
+            drawPath(a, fill)
+            drawPath(b, fill)
+            drawPath(a, color.copy(alpha = 0.45f), style = Stroke(width = 1.2.dp.toPx()))
+            drawPath(b, color.copy(alpha = 0.45f), style = Stroke(width = 1.2.dp.toPx()))
+            drawCircle(color.copy(alpha = 0.10f), radius = r * 0.62f, center = c)
         }
-        Text(bn(number), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = color)
+        Text(bn(number), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = color)
     }
 }
 
@@ -190,22 +203,14 @@ fun SurahListScreen(onOpen: (Int) -> Unit) {
                         }
                     }
                     stickyHeader {
-                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 12.dp)) {
+                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 12.dp, bottom = 4.dp)) {
                             val savedCount = favourites.size + bookmarks.size
-                            PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                                listOf("সূরা", "পারা", if (savedCount > 0) "প্রিয় (${bn(savedCount)})" else "প্রিয়").forEachIndexed { i, label ->
-                                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) })
-                                }
-                            }
-                        }
-                    }
-                    when (tab) {
-                        0 -> {
-                            item {
+                            PillTabs(listOf("সূরা", "পারা", if (savedCount > 0) "প্রিয় (${bn(savedCount)})" else "প্রিয়"), tab) { tab = it }
+                            if (tab == 0) {
                                 OutlinedTextField(
                                     value = query,
                                     onValueChange = { query = it },
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
                                     singleLine = true,
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, contentDescription = "মুছুন") } },
@@ -213,6 +218,10 @@ fun SurahListScreen(onOpen: (Int) -> Unit) {
                                     shape = MaterialTheme.shapes.medium,
                                 )
                             }
+                        }
+                    }
+                    when (tab) {
+                        0 -> {
                             items(shown, key = { it.number }) { s ->
                                 SurahRow(s, s.number in favourites, onFavourite = {
                                     val added = store.toggleFavourite(s.number)
@@ -288,61 +297,87 @@ private fun ResumeHero(surahs: List<Surah>, store: QuranStore, onOpenSurah: (Int
     }
     val surah = resume?.let { surahs.getOrNull(it.surah - 1) }
     val read = progress?.readAyahs?.size
+    val go = {
+        when {
+            resume == null -> onOpenSurah(1, 0)
+            resume.mode == "juz" -> navigator.open(QuranRoutes.juz(resume.id, resume.surah, resume.ayah))
+            else -> onOpenSurah(resume.surah, resume.ayah)
+        }
+    }
 
+    // Compact: one row (where you stopped + a round "continue" button) and a thin overall-progress line.
     Column(
-        Modifier.padding(horizontal = 16.dp).padding(top = 4.dp).fillMaxWidth().appear(rise = 26.dp).clip(MaterialTheme.shapes.extraLarge).background(HeroBrush).padding(20.dp),
+        Modifier.padding(horizontal = 16.dp).padding(top = 4.dp).fillMaxWidth().appear(rise = 26.dp).clip(MaterialTheme.shapes.extraLarge)
+            .background(HeroBrush).clickable(onClick = go).padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = HeroGold, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (resume != null) "যেখানে থেমেছিলেন" else "পড়া শুরু করুন", style = MaterialTheme.typography.labelMedium, color = HeroMuted)
-        }
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(surah?.shortBangla() ?: "আল-ফাতিহা", style = MaterialTheme.typography.headlineSmall, color = HeroInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = HeroGold, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (resume != null) "যেখানে থেমেছিলেন" else "পড়া শুরু করুন", style = MaterialTheme.typography.labelSmall, color = HeroMuted)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(surah?.shortBangla() ?: "আল-ফাতিহা", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = HeroInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(10.dp))
+                    Text(surah?.arabicShort() ?: "ٱلْفَاتِحَة", style = quranTextStyle("uthmani", 20).copy(lineHeight = TextUnit.Unspecified), color = HeroGold.copy(alpha = 0.9f), maxLines = 1)
+                }
+                val percent = read?.let { it * 100f / QURAN_TOTAL_AYAHS }
                 Text(
-                    if (resume != null && surah != null) "${if (resume.mode == "juz") "পারা ${bn(resume.id)} • " else ""}আয়াত ${bn(resume.ayah)} / ${bn(surah.numberOfAyahs)}"
-                    else "কুরআনের সূচনা — ৭ আয়াত",
-                    style = MaterialTheme.typography.bodySmall,
+                    listOfNotNull(
+                        if (resume != null && surah != null) "${if (resume.mode == "juz") "পারা ${bn(resume.id)} • " else ""}আয়াত ${bn(resume.ayah)}/${bn(surah.numberOfAyahs)}" else "কুরআনের সূচনা — ৭ আয়াত",
+                        percent?.let { "মোট ${bn("%.1f".format(Locale.ROOT, it))}% পড়া" },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
                     color = HeroMuted,
+                    maxLines = 1,
                 )
             }
-            Text(
-                surah?.arabicShort() ?: "ٱلْفَاتِحَة",
-                style = quranTextStyle("uthmani", 28).copy(lineHeight = TextUnit.Unspecified),
-                color = HeroGold.copy(alpha = 0.9f),
-            )
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).background(com.muhasabah.app.ui.theme.palette.heroCta),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.MenuBook,
+                    contentDescription = if (resume != null) "পড়া চালিয়ে যান" else "পড়া শুরু করুন",
+                    tint = com.muhasabah.app.ui.theme.palette.onHeroCta,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
         if (read != null) {
-            val percent = read * 100f / QURAN_TOTAL_AYAHS
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                Text("মোট পড়া হয়েছে", style = MaterialTheme.typography.labelSmall, color = HeroMuted, modifier = Modifier.weight(1f))
-                Text("${bn(read)} / ${bn(QURAN_TOTAL_AYAHS)} আয়াত (${bn("%.1f".format(Locale.ROOT, percent))}%)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = HeroInk)
-            }
             LinearProgressIndicator(
-                progress = { (percent / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape),
+                progress = { (read.toFloat() / QURAN_TOTAL_AYAHS).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp).clip(CircleShape),
                 color = HeroGold,
                 trackColor = Color.White.copy(alpha = 0.15f),
                 drawStopIndicator = {},
                 gapSize = 0.dp,
             )
         }
-        Button(
-            onClick = {
-                when {
-                    resume == null -> onOpenSurah(1, 0)
-                    resume.mode == "juz" -> navigator.open(QuranRoutes.juz(resume.id, resume.surah, resume.ayah))
-                    else -> onOpenSurah(resume.surah, resume.ayah)
-                }
-            },
-            modifier = Modifier.padding(top = 18.dp).height(46.dp),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = com.muhasabah.app.ui.theme.palette.heroCta, contentColor = com.muhasabah.app.ui.theme.palette.onHeroCta),
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (resume != null) "পড়া চালিয়ে যান" else "পড়া শুরু করুন", fontWeight = FontWeight.Bold)
+    }
+}
+
+/** সূরা / পারা / প্রিয় as a rounded segmented switch. */
+@Composable
+private fun PillTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerHigh).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (on) scheme.primary else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
 }
