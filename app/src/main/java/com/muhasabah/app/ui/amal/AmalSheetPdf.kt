@@ -37,6 +37,9 @@ object AmalSheetPdf {
     private const val BRAND = 0xFF0F5257.toInt()
     private const val BRAND_SOFT = 0xFFF3F3F3.toInt()
     private const val FRIDAY = 0xFFF3F3F3.toInt()
+    /** Header of a day whose takbir-e-ula was missed: light red fill, red text. */
+    private const val TAKBIR_MISSED = 0xFFF8D4D4.toInt()
+    private const val TAKBIR_MISSED_INK = 0xFFB3261E.toInt()
     private const val ZEBRA = 0xFFFFFFFF.toInt()
     private const val DONE = INK
     private const val PARTIAL = INK
@@ -205,11 +208,12 @@ object AmalSheetPdf {
         dates.forEachIndexed { i, d ->
             val x = x0 + serialW + nameW + i * dayW
             val friday = d.dayOfWeek == DayOfWeek.FRIDAY
-            cell(x, top, dayW, headH, if (friday) FRIDAY else BRAND_SOFT)
-            bold.color = INK
+            val missed = colIndex[d.toString()]?.let { grid.takbirMissed(it) } == true
+            cell(x, top, dayW, headH, if (missed) TAKBIR_MISSED else if (friday) FRIDAY else BRAND_SOFT)
+            bold.color = if (missed) TAKBIR_MISSED_INK else INK
             bold.textSize = if (days > 14) 6.5f else 10f
             centered(WEEKDAYS[d.dayOfWeek].orEmpty(), x, top + 2f, dayW, headH * 0.5f, bold)
-            text.color = MUTED; text.textSize = if (days > 14) 5.2f else 7f
+            text.color = if (missed) TAKBIR_MISSED_INK else MUTED; text.textSize = if (days > 14) 5.2f else 7f
             centered(bn(d.dayOfMonth) + if (days <= 7) " " + MONTHS[d.monthValue - 1].take(3) else "", x, top + headH * 0.48f, dayW, headH * 0.5f, text)
         }
         cell(x0 + serialW + nameW + days * dayW, top, totalW, headH, BRAND_SOFT)

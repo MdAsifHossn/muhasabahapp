@@ -326,7 +326,11 @@ private fun AmalGrid.rowKind(row: AmalGridRow): RowKind {
 }
 
 /** Takbir-e-ula / awwal-waqt rows (one per waqt) get their own tint in the table. */
-private fun AmalGridRow.isTakbir() = "তাকবীর" in title || "উলা" in title || "আউয়াল" in title
+internal fun AmalGridRow.isTakbir() = "তাকবীর" in title || "উলা" in title || "আউয়াল" in title
+
+/** True when a takbir-e-ula / awwal-waqt row is marked missed (✗) on day column [col]: its header turns red. */
+internal fun AmalGrid.takbirMissed(col: Int): Boolean =
+    rows.any { it.isTakbir() && it.cells.getOrNull(col)?.state == AmalCellState.MISSED }
 
 /**
  * The grid as shown: columns limited to [month] (null = all), Friday / date-specific amal moved to the
@@ -543,7 +547,7 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                     val col = grid.columns[i]
                     val month = col.fullLabel.split(' ').getOrNull(1)
                     val prevMonth = grid.columns.getOrNull(i - 1)?.fullLabel?.split(' ')?.getOrNull(1)
-                    DayColumn(col, if (month != prevMonth) month else null, grid.rows.map { it.cells.getOrNull(i) }) { onDay(col.key) }
+                    DayColumn(col, if (month != prevMonth) month else null, grid.rows.map { it.cells.getOrNull(i) }, grid.takbirMissed(i)) { onDay(col.key) }
                 }
                 item(key = "total") {
                     Column(Modifier.width(52.dp)) {
@@ -573,9 +577,11 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
 private fun Modifier.drawLeftBar(color: androidx.compose.ui.graphics.Color) = drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
 
 @Composable
-private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridCell?>, onClick: () -> Unit) {
+private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridCell?>, takbirMissed: Boolean, onClick: () -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val headBg = when {
+        // Takbir-e-ula missed that day: the date header is tinted red so it stands out at a glance.
+        takbirMissed -> AmalDanger.copy(alpha = 0.22f)
         col.isPeriodDay -> AmalFemale.copy(alpha = 0.14f)
         col.isToday -> AmalGold.copy(alpha = 0.2f)
         col.isFriday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
@@ -588,8 +594,8 @@ private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridC
             verticalArrangement = Arrangement.Center,
         ) {
             Text(month.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Clip)
-            Text(col.dayNumber, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (col.isToday) AmalGold else MaterialTheme.colorScheme.onSurface)
-            Text(col.weekday, fontSize = 9.sp, lineHeight = 11.sp, color = if (col.isFriday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(col.dayNumber, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (takbirMissed) AmalDanger else if (col.isToday) AmalGold else MaterialTheme.colorScheme.onSurface)
+            Text(col.weekday, fontSize = 9.sp, lineHeight = 11.sp, color = if (takbirMissed) AmalDanger else if (col.isFriday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         cells.forEach { cell ->
             val state = cell?.state ?: AmalCellState.OFF_DAY
