@@ -69,7 +69,8 @@ object AutoUpdate {
     fun runSoon(context: Context, delaySeconds: Long) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         WorkManager.getInstance(context).enqueueUniqueWork(
-            NOW, ExistingWorkPolicy.REPLACE,
+            // APPEND_OR_REPLACE: never cancels a download in progress; the new run starts after it.
+            NOW, ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<UpdateWorker>().setInitialDelay(delaySeconds, TimeUnit.SECONDS).setConstraints(constraints).build(),
         )
     }
@@ -83,8 +84,9 @@ object AutoUpdate {
             override fun onActivityStarted(activity: Activity) { visible++ }
             override fun onActivityStopped(activity: Activity) {
                 visible = (visible - 1).coerceAtLeast(0)
-                // Left the app with an update waiting: install it shortly (cancelled by REPLACE if they come back and leave again).
-                if (visible == 0 && pendingFile(app) != null) runSoon(app, delaySeconds = 15)
+                // Left the app: install a waiting update shortly (also one still downloading when they left).
+                // A run that finds nothing to do ends at once, so leaving the app often costs only a small version check.
+                if (visible == 0) runSoon(app, delaySeconds = 15)
             }
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityResumed(activity: Activity) = Unit
