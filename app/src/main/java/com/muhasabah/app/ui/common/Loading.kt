@@ -25,13 +25,33 @@ fun Throwable.toFailed(): Load.Failed = when (this) {
     else -> Load.Failed(message ?: "অজানা সমস্যা", false)
 }
 
-/** Runs [block] when [key] changes (or on retry/refresh) and exposes Loading / Ready / Failed. */
+/**
+ * Runs [block] when [key] changes (or on retry/refresh) and exposes Loading / Ready / Failed.
+ *
+ * [cacheFirst]: on first load, run [block] once against the pages saved from the last visit
+ * ([com.muhasabah.app.data.site.CacheOnly]) and show that at once, then load fresh in the background
+ * ([Loader.refreshing] is true meanwhile). Turn it off for screens holding an editable form built from the data,
+ * so what the user types is never replaced.
+ */
 @Composable
-fun <T> rememberLoader(key: Any?, block: suspend () -> T): Loader<T> {
+fun <T> rememberLoader(key: Any?, cacheFirst: Boolean = true, block: suspend () -> T): Loader<T> {
     var attempt by remember(key) { mutableIntStateOf(0) }
     var quiet by remember(key) { mutableStateOf(false) }
     var state by remember(key) { mutableStateOf<Load<T>>(Load.Loading) }
     LaunchedEffect(key, attempt) {
+        if (cacheFirst && attempt == 0 && state !is Load.Ready) {
+            val saved = try {
+                kotlinx.coroutines.withContext(com.muhasabah.app.data.site.CacheOnly) { kotlinx.coroutines.withTimeoutOrNull(600) { block() } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (saved != null) {
+                state = Load.Ready(saved)
+                quiet = true
+            }
+        }
         if (!quiet || state !is Load.Ready) state = Load.Loading
         val next = try {
             Load.Ready(block())

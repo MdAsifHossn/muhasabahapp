@@ -53,17 +53,26 @@ object PushSetup {
         FirebaseMessaging.getInstance().subscribeToTopic(TOPIC_ALL).addOnCompleteListener {
             Log.i(TAG, "subscribe to topic '$TOPIC_ALL': " + if (it.isSuccessful) "ok" else it.exception)
         }
-        register(context)
+        register(context, force = false)
     }
 
-    /** Tells the website this phone belongs to the signed-in user. Logged out → the site answers 401, ignored. */
-    fun register(context: Context, token: String? = null) {
+    /**
+     * Tells the website this phone belongs to the signed-in user. Logged out → the site answers 401, ignored.
+     * On app start ([force] false) it runs at most once a day per token, and a few seconds late, so it does not
+     * slow down the first pages; after login or a new token it runs at once.
+     */
+    fun register(context: Context, token: String? = null, force: Boolean = true) {
         if (!isConfigured(context)) return
-        val client = (context.applicationContext as MuhasabahApplication).http
+        val app = context.applicationContext as MuhasabahApplication
+        val prefs = app.getSharedPreferences("push", Context.MODE_PRIVATE)
         scope.launch {
+            if (!force) kotlinx.coroutines.delay(6_000)
             val t = token ?: currentToken() ?: return@launch
-            val code = runCatching { send(client, "POST", t, withPlatform = true) }.getOrNull()
+            val stamp = "$t|${java.time.LocalDate.now()}"
+            if (!force && prefs.getString("registered", null) == stamp) return@launch
+            val code = runCatching { send(app.http, "POST", t, withPlatform = true) }.getOrNull()
             Log.i(TAG, "device register → $code")
+            if (code in 200..299) prefs.edit().putString("registered", stamp).apply()
         }
     }
 

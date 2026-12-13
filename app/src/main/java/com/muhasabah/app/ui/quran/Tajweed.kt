@@ -53,7 +53,7 @@ private val RULES = TajweedRule.entries
 /** Appends [arabic] with its tajweed rules coloured ([spans] = start, end, rule triples). */
 internal fun AnnotatedString.Builder.appendTajweed(arabic: String, spans: List<Int>, dark: Boolean) {
     val base = length
-    append(arabic)
+    append(quranWaqfSpacing(arabic))
     var i = 0
     while (i + 2 < spans.size) {
         val start = spans[i]
@@ -65,6 +65,18 @@ internal fun AnnotatedString.Builder.appendTajweed(arabic: String, spans: List<I
         i += 3
     }
 }
+
+// Pause (waqf) signs written as their own "word": ۖ ۗ ۘ ۙ ۚ ۛ ۜ, small high ط ج etc. (IndoPak ؕ), with the small marks
+// some carry (ۢ ۬ ۭ ۪ ۫). Not ۩ (sajdah, a full symbol) or the small waw/yeh letters.
+private val WAQF = Regex(" ([\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E4\u06EA-\u06ED]+) ")
+
+/**
+ * The text has "word ۚ word": the sign sits on the space and the font hangs it towards the next word, so with a
+ * normal space after it the sign runs into that word and the pause gap disappears. Widens the space after the
+ * sign to an em space. One character for one, so tajweed spans still line up.
+ */
+internal fun quranWaqfSpacing(arabic: String): String =
+    if (arabic.indexOf(' ') < 0) arabic else WAQF.replace(arabic) { " " + it.groupValues[1] + "\u2003" }
 
 /** True when the reader page is dark (tajweed colours then use lighter tones). */
 @Composable

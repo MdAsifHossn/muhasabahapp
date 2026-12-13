@@ -225,6 +225,36 @@ object AmalPrint {
         context.startActivity(Intent.createChooser(send, "আমলনামা PDF পাঠান").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** Sends the sheet image to WhatsApp, Messenger … */
+    fun shareImage(context: Context, file: File) {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, "আমলনামার ছবি পাঠান").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Copies the image into the gallery (Pictures/আমলনামা). Android 10+ only (no storage permission); false otherwise. */
+    fun saveImageToGallery(context: Context, file: File): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return false
+        val resolver = context.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, file.name)
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/আমলনামা")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        return try {
+            resolver.openOutputStream(uri)?.use { out -> FileInputStream(file).use { it.copyTo(out) } } ?: error("no stream")
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            false
+        }
+    }
+
     private class FileAdapter(private val file: File, private val name: String) : PrintDocumentAdapter() {
         override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal, callback: LayoutResultCallback, extras: Bundle?) {
             if (cancel.isCanceled) return callback.onLayoutCancelled()

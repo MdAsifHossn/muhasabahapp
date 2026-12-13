@@ -174,7 +174,7 @@ private val SETTINGS = listOf(
 fun StaffSettingsScreen() {
     val site = app().site
     val nav = nav()
-    val loader = rememberLoader("staff-settings") { parseStaffAdminSettings(site.staffPage("/dashboard/admin/settings")) }
+    val loader = rememberLoader("staff-settings", cacheFirst = false) { parseStaffAdminSettings(site.staffPage("/dashboard/admin/settings")) }
     val runner = rememberStaffRunner(loader.refresh)
     var confirm by remember { mutableStateOf(false) }
     Scaffold(topBar = { AppTopBar(title = "সিস্টেম সেটিংস", subtitle = "সিস্টেমের বর্তমান নীতি ও রক্ষণাবেক্ষণ", onBack = nav::back) }) { padding ->

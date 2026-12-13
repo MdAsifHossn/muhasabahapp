@@ -223,7 +223,7 @@ fun LibraryScreen(initialQuery: String, initialSortByName: Boolean, initialSaved
                                     Button(onClick = { savedView = false }) { Text("সব বই দেখুন") }
                                 }
                             }
-                            query.isNotEmpty() && searching -> full { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                            query.isNotEmpty() && searching -> full { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { com.muhasabah.app.ui.common.BrandLoader(size = 52.dp, label = null) } }
                             query.isNotEmpty() && searchError != null -> full {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                                     Text(searchError.orEmpty(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)

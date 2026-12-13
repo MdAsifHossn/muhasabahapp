@@ -26,14 +26,27 @@ class WebViewCookieJar : CookieJar {
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         cookies.forEach { manager.setCookie(url.toString(), it.toString()) }
-        manager.flush()
+        memory.remove(url.host)
+        // Writing to disk is slow; do it off the request.
+        flusher.execute { runCatching { manager.flush() } }
     }
 
-    override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        manager.getCookie(url.toString())
-            ?.split(';')
-            ?.mapNotNull { Cookie.parse(url, it.trim()) }
-            ?: emptyList()
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val now = System.currentTimeMillis()
+        val list = memory[url.host]?.takeIf { cached -> cached.all { it.expiresAt > now } }
+            ?: (manager.getCookie(url.toString())?.split(';')?.mapNotNull { Cookie.parse(url, it.trim()) } ?: emptyList())
+                .also { memory[url.host] = it }
+        return list
+    }
+
+    companion object {
+        /** Cookies per host, read once from the cookie store (each read is a slow call into WebView). */
+        private val memory = java.util.concurrent.ConcurrentHashMap<String, List<Cookie>>()
+        private val flusher = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+        /** Call after clearing the cookie store (logout). */
+        fun forget() = memory.clear()
+    }
 }
 
 /** When the network is down, answer GET requests from the disk cache (offline reading). */

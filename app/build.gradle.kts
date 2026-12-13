@@ -19,8 +19,12 @@ android {
         applicationId = "com.muhasabah.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "2.5"
+        // CI (GitHub Actions) passes -PversionCode / -PversionName for every automatic release.
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 8
+        versionName = (findProperty("versionName") as String?) ?: "2.6"
+        // Where the app looks for updates (the latest GitHub release); -PupdateBase=… only for local tests.
+        val updateBase = (findProperty("updateBase") as String?) ?: "https://github.com/MdAsifHossn/muhasabahapp/releases/latest/download/"
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     // Release signing: your own key from ../keystore.properties (git-ignored; storeFile, storePassword,

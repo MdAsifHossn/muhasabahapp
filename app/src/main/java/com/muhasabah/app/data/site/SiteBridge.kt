@@ -6,6 +6,9 @@ import com.muhasabah.app.data.SITE
 import java.io.IOException
 import java.net.URLDecoder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,12 +39,41 @@ class SiteBridge(private val client: OkHttpClient) {
     private val mutex = Mutex()
     private val actionIds = HashMap<String, String>()
     private val scannedChunks = HashSet<String>()
+    /** Where found action ids are kept between app starts (set by the Application), so the first save
+     *  after opening the app does not download the page and its JS files again. */
+    var idsFile: java.io.File? = null
+    private var idsLoaded = false
+
+    /** Call with [mutex] held. */
+    private fun loadIds() {
+        if (idsLoaded) return
+        idsLoaded = true
+        runCatching {
+            idsFile?.takeIf { it.exists() }?.readLines()?.forEach { line ->
+                val i = line.indexOf('=')
+                if (i > 0) actionIds.putIfAbsent(line.substring(0, i), line.substring(i + 1))
+            }
+        }
+    }
+
+    /** Call with [mutex] held. */
+    private fun saveIds() {
+        runCatching { idsFile?.writeText(actionIds.entries.joinToString("\n") { "${it.key}=${it.value}" }) }
+    }
+    /** Last copy of each page (set by the Application); lets screens show something at once. */
+    var store: PageStore? = null
+    /** Action-id scanning runs here, off the page load: the JS files are only needed to call actions. */
+    private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     /** Reads [path] (e.g. "/dashboard/amalnama?day=yesterday") as flight data. */
     /** Called with the site-wide theme id whenever a page carries it (root ThemeProvider / settings MyTheme). */
     var onSiteTheme: ((String) -> Unit)? = null
 
     suspend fun page(path: String): Flight = withContext(Dispatchers.IO) {
+        if (coroutineContext[CacheOnlyKey] != null) {
+            val saved = store?.read(path) ?: throw NotCached()
+            return@withContext Flight.parse(saved)
+        }
         val request = Request.Builder()
             .url(SITE + path)
             .header("RSC", "1")
@@ -54,14 +86,15 @@ class SiteBridge(private val client: OkHttpClient) {
                 if (r.code == 401) throw LoggedOutException()
                 if (r.code in 300..399) throw ApiException("পাতাটি পাওয়া যায়নি", code = r.code)
                 if (!r.isSuccessful) throw ApiException("সার্ভার থেকে তথ্য পাওয়া যায়নি (${r.code})", code = r.code)
-                Flight.parse(r.body.bytes())
+                val bytes = r.body.bytes()
+                Flight.parse(bytes).also { if (!it.redirectsToLogin()) store?.write(path, bytes) }
             }
         } catch (e: IOException) {
             throw ApiException("ইন্টারনেট সংযোগ নেই", offline = true)
         }
         // A redirect to /login inside the payload (server-side `redirect()`).
         if (flight.redirectsToLogin()) throw LoggedOutException()
-        registerChunks(flight.chunks)
+        background.launch { registerChunks(flight.chunks) }
         runCatching {
             (flight.firstProps("ThemeProvider")?.str("siteTheme") ?: flight.firstProps("MyTheme")?.str("siteTheme"))
                 ?.takeIf { it.isNotBlank() }?.let { onSiteTheme?.invoke(it) }
@@ -69,17 +102,35 @@ class SiteBridge(private val client: OkHttpClient) {
         flight
     }
 
-    private suspend fun registerChunks(chunks: Collection<String>) {
+    private val prefetched = HashSet<String>()
+
+    /** Loads [paths] in the background once per app run, so those screens open from a fresh saved copy. */
+    fun prefetch(vararg paths: String) {
+        val todo = synchronized(prefetched) { paths.filter { prefetched.add(it) } }
+        for (p in todo) background.launch { runCatching { page(p) } }
+    }
+
+    /** Reads the page's JS files (all at once) for action ids. */
+    private suspend fun registerChunks(chunks: Collection<String>) = kotlinx.coroutines.coroutineScope {
         val fresh = mutex.withLock { chunks.filter { it !in scannedChunks } }
-        for (chunk in fresh) {
-            val js = runCatching {
-                client.newCall(Request.Builder().url(SITE + chunk).build()).execute().use { if (it.isSuccessful) it.body.string() else "" }
-            }.getOrDefault("")
-            mutex.withLock {
-                REF.findAll(js).forEach { m -> actionIds[m.groupValues[2]] = m.groupValues[1] }
-                if (js.isNotEmpty()) scannedChunks += chunk
+        fresh.map { chunk ->
+            async(Dispatchers.IO) {
+                val js = runCatching {
+                    client.newCall(Request.Builder().url(SITE + chunk).build()).execute().use { if (it.isSuccessful) it.body.string() else "" }
+                }.getOrDefault("")
+                mutex.withLock {
+                    REF.findAll(js).forEach { m -> actionIds[m.groupValues[2]] = m.groupValues[1] }
+                    if (js.isNotEmpty()) scannedChunks += chunk
+                }
             }
-        }
+        }.awaitAll()
+        if (fresh.isNotEmpty()) mutex.withLock { loadIds(); saveIds() }
+        Unit
+    }
+
+    /** Loads [pagePath] and waits until its JS files are scanned. */
+    private suspend fun scanPage(pagePath: String) {
+        registerChunks(page(pagePath).chunks)
     }
 
     /**
@@ -87,16 +138,18 @@ class SiteBridge(private val client: OkHttpClient) {
      * code uses it). [args] are plain values or a [Form]. Returns the action's return value.
      */
     suspend fun action(name: String, pagePath: String, vararg args: Any?): JsonElement {
-        var id = mutex.withLock { actionIds[name] }
+        // Never run an action while a screen only peeks at saved pages.
+        if (kotlin.coroutines.coroutineContext[CacheOnlyKey] != null) throw NotCached()
+        var id = mutex.withLock { loadIds(); actionIds[name] }
         if (id == null) {
-            page(pagePath) // loads that page's chunks → ids
+            scanPage(pagePath) // loads that page's chunks → ids
             id = mutex.withLock { actionIds[name] } ?: throw ApiException("এই কাজটি এখন করা যাচ্ছে না (অ্যাকশন পাওয়া যায়নি)।")
         }
         val result = call(id, pagePath, args)
         if (result != null) return result
         // Stale id after a website deploy: rescan the page's chunks once and retry.
-        mutex.withLock { actionIds.remove(name); scannedChunks.clear() }
-        page(pagePath)
+        mutex.withLock { actionIds.remove(name); scannedChunks.clear(); saveIds() }
+        scanPage(pagePath)
         val retryId = mutex.withLock { actionIds[name] } ?: throw ApiException("এই কাজটি এখন করা যাচ্ছে না।")
         return call(retryId, pagePath, args) ?: throw ApiException("এই কাজটি এখন করা যাচ্ছে না।")
     }

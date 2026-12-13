@@ -14,8 +14,9 @@ const root = path.dirname(path.dirname(new URL(import.meta.url).pathname.replace
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split(/=(.*)/s).slice(0, 2)));
 
 const gradle = fs.readFileSync(path.join(root, "app", "build.gradle.kts"), "utf8");
-const versionCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1]);
-const versionName = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1] ?? String(versionCode);
+// --code / --name: the numbers CI passed to Gradle (-PversionCode / -PversionName); else the defaults in build.gradle.kts.
+const versionCode = Number(args.code ?? gradle.match(/\?: (\d+)\s*$/m)?.[1] ?? gradle.match(/versionCode\s*=\s*(\d+)/)?.[1]);
+const versionName = args.name ?? gradle.match(/versionName = .*\?: "([^"]+)"/)?.[1] ?? gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1] ?? String(versionCode);
 if (!versionCode) throw new Error("versionCode not found in app/build.gradle.kts");
 
 const apk = path.join(root, "app", "build", "outputs", "apk", "release", "app-release.apk");

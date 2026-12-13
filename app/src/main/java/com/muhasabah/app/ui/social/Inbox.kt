@@ -194,7 +194,7 @@ private fun ContactPicker(onPick: (SocialContact) -> Unit) {
         val list = results
         when {
             error != null && list == null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 16.dp))
-            list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { com.muhasabah.app.ui.common.BrandLoader(size = 52.dp, label = null) }
             list.isEmpty() -> Text("কাউকে পাওয়া যায়নি।", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
             else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(list, key = { it.userId }) { c ->

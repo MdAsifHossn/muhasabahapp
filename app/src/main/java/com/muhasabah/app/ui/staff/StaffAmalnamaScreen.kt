@@ -88,7 +88,7 @@ fun StaffAmalnamaScreen(memberId: String, initialDay: String, initialDate: Strin
     val nav = nav()
     var day by rememberSaveable { mutableStateOf(if (initialDay == "yesterday") "yesterday" else "today") }
     var dateKey by rememberSaveable { mutableStateOf(initialDate) }
-    val loader = rememberLoader("staff-amalnama-$memberId-$day-$dateKey") {
+    val loader = rememberLoader("staff-amalnama-$memberId-$day-$dateKey", cacheFirst = false) {
         parseStaffAmalnama(site.staffPage(staffAmalnamaPath(memberId, day, dateKey)), memberId, day, dateKey)
     }
     val runner = rememberStaffRunner(loader.refresh)

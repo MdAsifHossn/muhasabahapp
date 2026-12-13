@@ -134,13 +134,15 @@ data class AmalnamaDay(
     /** Shown instead of the form (e.g. no amal for this day). */
     val emptyMessage: String?,
     val notices: List<String>,
+    /** Set for one of the member's own earlier days (the website allows the last 7): "2026-12-10". */
+    val dateKey: String? = null,
 )
 
-fun parseAmalnama(flight: Flight, day: String): AmalnamaDay {
+fun parseAmalnama(flight: Flight, day: String, dateKey: String? = null): AmalnamaDay {
     val props = flight.firstProps("DailyForm")
     if (props == null) {
         val t = textLeaves(flight.main()).filter { it != "আজ" && it != "গতকাল" }
-        return AmalnamaDay(day, emptyList(), "", null, false, DailyFormMeta(), null, t.joinToString("\n").ifBlank { "এই দিনের জন্য কোনো আমল নেই" }, emptyList())
+        return AmalnamaDay(day, emptyList(), "", null, false, DailyFormMeta(), null, t.joinToString("\n").ifBlank { "এই দিনের জন্য কোনো আমল নেই" }, emptyList(), dateKey)
     }
     val items = (props["items"] as? kotlinx.serialization.json.JsonArray)?.map { it.decode<DailyFormItem>() }.orEmpty()
     val period = flight.firstProps("PeriodToggle")?.bool("isPeriod")
@@ -155,6 +157,7 @@ fun parseAmalnama(flight: Flight, day: String): AmalnamaDay {
         periodDay = period,
         emptyMessage = null,
         notices = info,
+        dateKey = props.str("dateKey") ?: dateKey,
     )
 }
 
@@ -177,10 +180,11 @@ fun DailyFormItem.initialValue(): Any = when (inputType) {
 }
 
 /** Calls the website's saveDailyAmalnama with the same form fields its page sends. */
-suspend fun SiteBridge.saveAmalnama(day: String, intent: String, note: String, items: List<DailyFormItem>, values: Map<String, Any>) {
+suspend fun SiteBridge.saveAmalnama(day: String, intent: String, note: String, items: List<DailyFormItem>, values: Map<String, Any>, dateKey: String? = null) {
     val f = Form()
         .add("intent", intent)
-        .add("day", day)
+        .add("day", if (dateKey != null) "today" else day)
+        .add("date", dateKey)
         .add("personalNote", note)
     for (item in items) {
         val v = values[item.id]

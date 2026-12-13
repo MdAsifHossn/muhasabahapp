@@ -40,6 +40,8 @@ fun UpdateCheck() {
     LaunchedEffect(Unit) {
         // Every start: the banner on home needs to know about a newer version even after "পরে".
         val latest = runCatching { AppUpdater.check(context, http, force = true) }.getOrNull()
+        // Android 12+ with the install permission: the update installs itself when the app is closed, no dialog.
+        if (latest != null && AutoUpdate.silentPossible(context)) { AutoUpdate.runSoon(context, delaySeconds = 5); return@LaunchedEffect }
         AppUpdater.available = latest
         release = latest?.takeIf { AppUpdater.shouldPrompt(context, it) }
     }

@@ -83,14 +83,20 @@ import com.muhasabah.app.ui.common.HeroCard
 fun AmalnamaScreen(initialDay: String) {
     val site = app().site
     val nav = nav()
+    // "today" / "yesterday", or one of the member's own earlier days ("2026-12-10", last 7 days only).
+    val dateKey = initialDay.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
     var day by rememberSaveable { mutableStateOf(if (initialDay == "yesterday") "yesterday" else "today") }
-    val loader = rememberLoader(day) {
-        parseAmalnama(site.page(if (day == "yesterday") "/dashboard/amalnama?day=yesterday" else "/dashboard/amalnama"), day)
+    val loader = rememberLoader(dateKey ?: day) {
+        when {
+            dateKey != null -> parseAmalnama(site.page("/dashboard/amalnama?date=$dateKey"), "today", dateKey)
+            day == "yesterday" -> parseAmalnama(site.page("/dashboard/amalnama?day=yesterday"), day)
+            else -> parseAmalnama(site.page("/dashboard/amalnama"), day)
+        }
     }
     Scaffold(
         topBar = {
             AppTopBar(
-                title = if (day == "today") "আজকের আমলনামা" else "গতকালের আমলনামা",
+                title = if (dateKey != null) loader.value?.meta?.title?.ifBlank { null } ?: "আগের দিনের আমলনামা" else if (day == "today") "আজকের আমলনামা" else "গতকালের আমলনামা",
                 subtitle = loader.value?.meta?.let { listOf(it.weekdayLabel, it.banglaDate).filter(String::isNotBlank).joinToString(" · ") },
                 onBack = nav::back,
                 actions = { IconButton(onClick = { nav.openSite("/dashboard/amalnama/grid") }) { Icon(Icons.Rounded.GridView, contentDescription = "আমলের খাতা") } },
@@ -98,13 +104,20 @@ fun AmalnamaScreen(initialDay: String) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            SecondaryTabRow(selectedTabIndex = if (day == "today") 0 else 1) {
+            if (dateKey == null) SecondaryTabRow(selectedTabIndex = if (day == "today") 0 else 1) {
                 Tab(selected = day == "today", onClick = { day = "today" }, text = { Text("আজ") })
                 Tab(selected = day == "yesterday", onClick = { day = "yesterday" }, text = { Text("গতকাল") })
-            }
+            } else Text(
+                "আপনি গত ৭ দিনের আমলনামা পূরণ ও সম্পাদনা করতে পারবেন; এর আগের দিন শুধু দেখা যাবে।",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (loader.refreshing) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             LoadContent(loader) { data ->
                 // Re-create the form state whenever fresh data arrives (like the site's keyed form).
-                androidx.compose.runtime.key(data) { AmalnamaForm(data, onSaved = loader.refresh) }
+                // The saved copy shows at once but stays read-only until the fresh copy arrives (nothing typed is lost).
+                androidx.compose.runtime.key(data) { AmalnamaForm(data, waiting = loader.refreshing, onSaved = loader.refresh) }
             }
         }
     }
@@ -141,7 +154,7 @@ fun categoryColor(category: String): Color = when (category) {
 private class Group(val key: String, val label: String, val sections: List<Pair<String?, List<DailyFormItem>>>)
 
 @Composable
-private fun AmalnamaForm(data: AmalnamaDay, onSaved: () -> Unit) {
+private fun AmalnamaForm(data: AmalnamaDay, waiting: Boolean = false, onSaved: () -> Unit) {
     val site = app().site
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
@@ -159,7 +172,7 @@ private fun AmalnamaForm(data: AmalnamaDay, onSaved: () -> Unit) {
     var dirty by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<String?>(null) }
     var periodBusy by remember { mutableStateOf(false) }
-    val readOnly = data.locked
+    val readOnly = data.locked || waiting
 
     fun set(id: String, v: Any) { values[id] = v; dirty = true }
 
@@ -182,7 +195,7 @@ private fun AmalnamaForm(data: AmalnamaDay, onSaved: () -> Unit) {
         pending = intent
         scope.launch {
             try {
-                site.saveAmalnama(data.day, intent, note, data.items, values.toMap())
+                site.saveAmalnama(data.day, intent, note, data.items, values.toMap(), data.dateKey)
                 val submitted = intent == "submit" || data.status == "SUBMITTED"
                 toast(
                     when {

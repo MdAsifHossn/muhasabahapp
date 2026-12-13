@@ -116,6 +116,7 @@ import java.time.temporal.ChronoField
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.resume
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -188,11 +189,22 @@ fun HomeScreen(onOpen: (String) -> Unit, onTab: (String) -> Unit) {
     var user by remember { mutableStateOf(application.auth.cachedUser) }
     var today by remember { mutableStateOf<DashboardHome?>(null) }
     LaunchedEffect(Unit) {
-        val u = runCatching { application.auth.session() }.getOrNull() ?: application.auth.cachedUser
+        // Saved copy first (instant), then the fresh one.
+        if (application.auth.cachedUser != null && today == null) {
+            today = runCatching { kotlinx.coroutines.withContext(com.muhasabah.app.data.site.CacheOnly) { parseDashboardHome(application.site.page("/dashboard")) } }.getOrNull()
+        }
+        // Session check and the dashboard load run side by side (the page needs no answer from the check).
+        val fresh = async { if (application.auth.cachedUser != null) runCatching { parseDashboardHome(application.site.page("/dashboard")) }.getOrNull() else null }
+        val checked = runCatching { application.auth.session() }
+        // Offline (check failed): keep the last known user. A real "no session" logs out.
+        val u = if (checked.isSuccess) checked.getOrNull() else application.auth.cachedUser
+        if (checked.isSuccess) application.auth.cachedUser = u
         user = u
+        if (u == null) { fresh.cancel(); today = null }
         if (u != null) {
-            application.auth.cachedUser = u
-            today = runCatching { parseDashboardHome(application.site.page("/dashboard")) }.getOrNull()
+            (fresh.await() ?: runCatching { parseDashboardHome(application.site.page("/dashboard")) }.getOrNull())?.let { today = it }
+            // Warm the pages people open next (amalnama, khata, members).
+            application.site.prefetch("/dashboard/amalnama", com.muhasabah.app.data.site.amalGridPath("7", null), com.muhasabah.app.ui.dashboard.MEMBERS_PATH)
             today?.let { com.muhasabah.app.data.AppRole.set(context, ustadh = u.role == "USTADH" || it.isStaff, admin = it.isAmalAdmin) }
         }
     }

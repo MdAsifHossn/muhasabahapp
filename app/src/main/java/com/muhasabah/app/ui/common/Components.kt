@@ -84,7 +84,7 @@ fun AppTopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)? = n
 
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    BrandLoadingView(modifier)
 }
 
 /** Full-screen error with a retry button; [offline] shows the no-internet variant. */

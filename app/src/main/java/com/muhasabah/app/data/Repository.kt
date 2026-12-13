@@ -124,9 +124,20 @@ class ContentApi(private val client: OkHttpClient) {
 class AuthRepository(private val client: OkHttpClient, private val context: Context) {
     private val jsonType = "application/json".toMediaType()
 
-    /** Last user seen this session, so the Amalnama tab opens without waiting. */
+    private val prefs = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
+
+    /**
+     * Last user seen (kept across app starts), so the Amalnama tab and home open at once while the
+     * session is re-checked in the background. Cleared on logout.
+     */
     @Volatile
-    var cachedUser: SessionUser? = null
+    var cachedUser: SessionUser? = runCatching {
+        prefs.getString("user", null)?.let { AppJson.decodeFromString(SessionUser.serializer(), it) }
+    }.getOrNull()
+        set(value) {
+            field = value
+            prefs.edit().apply { if (value == null) remove("user") else putString("user", AppJson.encodeToString(SessionUser.serializer(), value)) }.apply()
+        }
 
     private suspend fun post(path: String, body: String): Pair<Int, String> = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -152,6 +163,7 @@ class AuthRepository(private val client: OkHttpClient, private val context: Cont
             val message = if (code == 401 || code == 400) "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" else "প্রবেশ করা যায়নি, আবার চেষ্টা করুন।"
             throw ApiException(message, code = code)
         }
+        clearSavedPages()
         com.muhasabah.app.push.PushSetup.register(context)
     }
 
@@ -167,6 +179,7 @@ class AuthRepository(private val client: OkHttpClient, private val context: Cont
             val message = if (text.contains("USER_ALREADY_EXISTS")) "এই ইমেইলে ইতিমধ্যে অ্যাকাউন্ট আছে।" else "নিবন্ধন সম্পন্ন হয়নি, আবার চেষ্টা করুন।"
             throw ApiException(message, code = code)
         }
+        clearSavedPages()
         com.muhasabah.app.push.PushSetup.register(context)
     }
 
@@ -182,13 +195,21 @@ class AuthRepository(private val client: OkHttpClient, private val context: Cont
         else AppJson.decodeFromString(SessionResponse.serializer(), text).user?.takeIf { it.isActive }
     }
 
+    /** Saved pages belong to the account that was signed in. */
+    private fun clearSavedPages() {
+        (context.applicationContext as? com.muhasabah.app.MuhasabahApplication)?.site?.store?.clear()
+    }
+
     suspend fun signOut() {
+        clearSavedPages()
         com.muhasabah.app.push.PushSetup.unregister(context)
         runCatching { post("/api/auth/sign-out", "{}") }
         withContext(Dispatchers.Main) {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
         }
+        WebViewCookieJar.forget()
+        cachedUser = null
     }
 }
 

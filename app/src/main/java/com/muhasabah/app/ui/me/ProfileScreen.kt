@@ -82,7 +82,7 @@ import com.muhasabah.app.ui.common.HeroCard
 fun MeProfileScreen() {
     val site = app().site
     val nav = nav()
-    val loader = rememberLoader(Unit) { parseMeProfile(site.page(ME_PROFILE_PATH)) }
+    val loader = rememberLoader(Unit, cacheFirst = false) { parseMeProfile(site.page(ME_PROFILE_PATH)) }
     Scaffold(topBar = { AppTopBar("প্রোফাইল ও নিরাপত্তা", subtitle = "নাম, ইমেইল ও পাসওয়ার্ড", onBack = nav::back) }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             LoadContent(loader) { profile ->

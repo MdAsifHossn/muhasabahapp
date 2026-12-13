@@ -21,7 +21,8 @@ internal fun amalDayRoute(key: String, member: String?): String = "amal/day/$key
 
 /**
  * Opens a day: the member's own today / yesterday go to the native daily amalnama (editable),
- * any other day (or another member's day) to the read-only day detail.
+ * their days 2–7 days back to the same form for that date,
+ * any older day (or another member's day) to the read-only day detail.
  */
 @Composable
 internal fun rememberAmalDayOpener(member: String?): (String) -> Unit {
@@ -30,6 +31,8 @@ internal fun rememberAmalDayOpener(member: String?): (String) -> Unit {
         when (if (member == null) amalDaysAgo(key) else null) {
             0L -> nav.openSite("/dashboard/amalnama")
             1L -> nav.openSite("/dashboard/amalnama?day=yesterday")
+            // Own days up to 7 days back stay editable (the website's MEMBER_EDIT_DAYS); older ones are read-only.
+            in 2L..7L -> nav.openSite("/dashboard/amalnama?date=$key")
             else -> nav.open(amalDayRoute(key, member))
         }
     }

@@ -25,8 +25,8 @@ import java.util.concurrent.TimeUnit
  */
 object AppUpdater {
     /** Public GitHub repo that only holds releases (no code). "latest/download" always points to the newest one. */
-    const val RELEASES = "https://github.com/MdAsifHossn/muhasabahapp/releases/latest/download/"
-    const val VERSION_URL = RELEASES + "version.json"
+    val RELEASES: String = BuildConfig.UPDATE_BASE
+    val VERSION_URL: String get() = RELEASES + "version.json"
     private const val PREFS = "app_update"
     private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
 
@@ -38,6 +38,8 @@ object AppUpdater {
         val notes: String = "",
         /** Older versions than this must update (shown without "পরে"). */
         val minVersionCode: Int = 0,
+        /** SHA-256 of the APK; a download that does not match is thrown away. */
+        val sha256: String = "",
     ) {
         val apkUrl: String get() = if (apk.startsWith("http")) apk else RELEASES + apk
         val required: Boolean get() = BuildConfig.VERSION_CODE < minVersionCode

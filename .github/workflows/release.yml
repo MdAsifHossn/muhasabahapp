@@ -1,0 +1,123 @@
+# Every push to master that changes the app builds a signed APK and publishes it as the latest
+# GitHub release (muhasabah.apk + version.json). Installed apps find it and update themselves.
+#
+# Skip a push:   put [skip release] in the commit message.
+# Run by hand:   Actions → Release app → Run workflow.
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   KEYSTORE_BASE64        your .jks file, base64
+#   KEYSTORE_PASSWORD      store password
+#   KEY_ALIAS              key alias
+#   KEY_PASSWORD           key password
+#   GOOGLE_SERVICES_JSON   the whole google-services.json text (push notifications)
+name: Release app
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new (shown to users)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          missing=""
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD GOOGLE_SERVICES_JSON; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (an APK without your key or Firebase would break updates / notifications)"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+
+      - name: Signing key and Firebase config
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: Version
+        id: v
+        run: |
+          # 2.6 was versionCode 8 (built by hand); automatic releases continue from 11 / 2.7.
+          code=$(( 10 + ${{ github.run_number }} ))
+          name="2.$(( 6 + ${{ github.run_number }} ))"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease -PversionCode=${{ steps.v.outputs.code }} -PversionName=${{ steps.v.outputs.name }}
+
+      - name: Release files
+        env:
+          NOTES: ${{ github.event.inputs.notes || github.event.head_commit.message }}
+        run: |
+          # First line of the commit message is what users see.
+          first=$(printf '%s' "$NOTES" | head -n 1)
+          node tools/make-release.mjs --code=${{ steps.v.outputs.code }} --name=${{ steps.v.outputs.name }} "--notes=$first"
+          cat release/version.json
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.name }}" release/muhasabah.apk release/version.json \
+            --title "v${{ steps.v.outputs.name }}" \
+            --notes "$(jq -r .notes release/version.json)" \
+            --target "${{ github.sha }}" \
+            --latest
+
+      - name: Remove secrets from the runner
+        if: always()
+        run: rm -f release.jks keystore.properties app/google-services.json

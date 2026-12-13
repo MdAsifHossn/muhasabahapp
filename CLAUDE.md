@@ -59,6 +59,11 @@ site's pages use and calls the site's own server actions (see `data/site/`).
 - Debug APK: `.\gradlew.bat assembleDebug` → `app\build\outputs\apk\debug\app-debug.apk` (slow on the emulator: ~20 s start)
 - Release APK (R8, fast, ~8 MB, for phones): `.\gradlew.bat assembleRelease` → `app\build\outputs\apk\release\app-release.apk`.
   Signed with your key from `keystore.properties` (git-ignored) if present, otherwise the debug key (sideload only).
+- Automatic releases: `.github/workflows/release.yml` builds, signs and publishes a GitHub release on every push to
+  `master` that touches the app (versionCode = 10 + run number, name 2.(6 + run)); `[skip release]` in the commit skips it.
+  Needs repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD, GOOGLE_SERVICES_JSON (the user adds them).
+  Installed apps update themselves (`update/AutoUpdate.kt`: WorkManager + PackageInstaller, silent on Android 12+ once
+  "install unknown apps" is allowed; installs only while the app is not on screen). Local `-PupdateBase=` is for tests only.
 - Install: `adb install -r app\build\outputs\apk\debug\app-debug.apk` (adb in `%LOCALAPPDATA%\Android\Sdk\platform-tools`)
 - Emulator: AVD `Medium_Phone_API_37.0`; start with `-gpu swiftshader_indirect -memory 4096 -no-snapshot-load`.
   `-gpu host` left the screen white/black on this PC; default 2 GB memory → ANR dialogs.

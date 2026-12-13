@@ -32,6 +32,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -158,23 +159,43 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     val startDate = java.time.LocalDate.parse(start)
     // Every saved day of this member (the shown window may not cover the chosen dates).
     val all = rememberLoader(member) { parseAmalGrid(site.page(amalGridPath("all", member))) }.value
-    fun make(then: (java.io.File) -> Unit) {
+    // Father's name, or for sisters the husband's (their choice); remembered per member on this phone.
+    val female = grid.members.firstOrNull { it.id == grid.memberId }?.gender == "FEMALE" || grid.badges.any { it == "নারী" || it == "বোন" }
+    val prefs = remember { context.getSharedPreferences("print_sheet", android.content.Context.MODE_PRIVATE) }
+    val who = grid.memberId ?: "self"
+    var husband by rememberSaveable { mutableStateOf(prefs.getBoolean("husband_$who", female)) }
+    var relName by rememberSaveable { mutableStateOf(prefs.getString("rel_$who", "").orEmpty()) }
+    val relLabel = if (female && husband) "স্বামীর নাম" else "পিতার নাম"
+    fun make(image: Boolean = false, then: (java.io.File) -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
             try {
                 val source = all?.takeIf { it.rows.isNotEmpty() } ?: grid
-                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AmalSheetPdf.build(context, source, startDate, days) }
+                prefs.edit().putBoolean("husband_$who", husband).putString("rel_$who", relName.trim()).apply()
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (image) AmalSheetPdf.buildImage(context, source, startDate, days, relLabel to relName.trim()) else AmalSheetPdf.build(context, source, startDate, days, relLabel to relName.trim()) }
                 then(file)
                 onDismiss()
             } catch (e: Exception) {
-                toast("PDF তৈরি করা যায়নি।")
+                toast(if (image) "ছবি তৈরি করা যায়নি।" else "PDF তৈরি করা যায়নি।")
             } finally { busy = false }
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("আমলনামা PDF (A4)", style = MaterialTheme.typography.titleLarge)
+            Text("আমলনামা PDF ও ছবি (A4)", style = MaterialTheme.typography.titleLarge)
+            if (female) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !husband, onClick = { husband = false }, label = { Text("পিতার নাম") })
+                FilterChip(selected = husband, onClick = { husband = true }, label = { Text("স্বামীর নাম") })
+            }
+            androidx.compose.material3.OutlinedTextField(
+                value = relName,
+                onValueChange = { relName = it.take(60) },
+                label = { Text(relLabel) },
+                supportingText = { Text("খালি রাখলে PDF-এ হাতে লেখার দাগ থাকবে") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Text("কত দিনের ছক?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(7, 14, 30).forEachIndexed { i, n ->
@@ -193,11 +214,13 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                 Text("${AmalSheetPdf.dateLabel(startDate)} — ${AmalSheetPdf.dateLabel(startDate.plusDays(days - 1L))}")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val friday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY))
+                FilterChip(selected = start == friday.toString(), onClick = { start = friday.toString() }, label = { Text("শুক্রবার থেকে") })
                 FilterChip(selected = start == today.minusDays(days - 1L).toString(), onClick = { start = today.minusDays(days - 1L).toString() }, label = { Text("আজ পর্যন্ত") })
                 FilterChip(selected = start == today.toString(), onClick = { start = today.toString() }, label = { Text("আজ থেকে (খালি ছক)") })
             }
             Text(
-                "যে দিনগুলোর আমল লেখা আছে সেগুলোতে ✓/✗ বসবে; বাকি ঘর খালি থাকবে — প্রিন্ট করে হাতে পূরণ করা যাবে।",
+                "যে দিনগুলোর আমল লেখা আছে সেগুলোতে ✓/✗ বসবে; বাকি ঘর খালি থাকবে — প্রিন্ট করে হাতে পূরণ করা যাবে। সাদা-কালো, প্রিন্টে কালি কম লাগে। উপরে তাকবীরে উলার আসল টানা দিন থাকবে।",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = { make { AmalPrint.print(context, it, "আমলনামা ${grid.memberName}", landscape = false) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -209,6 +232,21 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                 Icon(Icons.Rounded.Share, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("PDF শেয়ার / ডাউনলোড")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { make(image = true) { f -> if (AmalPrint.saveImageToGallery(context, f)) toast("ছবি গ্যালারিতে সেভ হয়েছে (Pictures/আমলনামা)") else AmalPrint.shareImage(context, f) } },
+                    enabled = !busy, modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.Image, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("ছবি সেভ")
+                }
+                androidx.compose.material3.OutlinedButton(onClick = { make(image = true) { AmalPrint.shareImage(context, it) } }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Share, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("ছবি শেয়ার")
+                }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }

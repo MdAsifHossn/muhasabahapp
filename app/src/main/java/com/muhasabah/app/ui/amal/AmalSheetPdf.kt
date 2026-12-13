@@ -32,16 +32,16 @@ object AmalSheetPdf {
 
     private const val INK = 0xFF1A2224.toInt()
     private const val MUTED = 0xFF5E6B6C.toInt()
-    private const val LINE = 0xFFB9C6C3.toInt()
-    private const val HEAD = 0xFFE7F0EE.toInt()
+    private const val LINE = 0xFF8E8E8E.toInt()
+    private const val HEAD = 0xFFF3F3F3.toInt()
     private const val BRAND = 0xFF0F5257.toInt()
-    private const val BRAND_SOFT = 0xFFEDF4F3.toInt()
-    private const val FRIDAY = 0xFFF8F3E6.toInt()
-    private const val ZEBRA = 0xFFF8FAF9.toInt()
-    private const val DONE = 0xFF15803D.toInt()
-    private const val PARTIAL = 0xFFB45309.toInt()
-    private const val MISSED = 0xFFC62828.toInt()
-    private const val EXEMPT = 0xFFBE185D.toInt()
+    private const val BRAND_SOFT = 0xFFF3F3F3.toInt()
+    private const val FRIDAY = 0xFFF3F3F3.toInt()
+    private const val ZEBRA = 0xFFFFFFFF.toInt()
+    private const val DONE = INK
+    private const val PARTIAL = INK
+    private const val MISSED = INK
+    private const val EXEMPT = MUTED
 
     private val WEEKDAYS = mapOf(
         DayOfWeek.SATURDAY to "শনি", DayOfWeek.SUNDAY to "রবি", DayOfWeek.MONDAY to "সোম", DayOfWeek.TUESDAY to "মঙ্গল",
@@ -52,11 +52,12 @@ object AmalSheetPdf {
     fun dateLabel(d: LocalDate) = "${bn(d.dayOfMonth)} ${MONTHS[d.monthValue - 1]} ${bn(d.year)}"
 
     /** Writes the PDF to the cache and returns it. [grid] supplies the amal list and the days already filled in. */
-    fun build(context: Context, grid: AmalGrid, start: LocalDate, days: Int): File {
+    /** [relation]: ("পিতার নাম" or "স্বামীর নাম", the typed name — blank leaves a writing line). */
+    fun build(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to ""): File {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, 1).create())
         val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.app_logo) }.getOrNull()
-        draw(page.canvas, grid, start, days, logo)
+        draw(page.canvas, grid, start, days, logo, relation)
         doc.finishPage(page)
         val dir = File(context.cacheDir, "print").apply { mkdirs() }
         val safe = grid.memberName.ifBlank { "amalnama" }.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim()
@@ -66,7 +67,32 @@ object AmalSheetPdf {
         return file
     }
 
-    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?) {
+    /** Same sheet as a PNG (3× the A4 page, ~1785×2526 px) for WhatsApp / gallery. */
+    fun buildImage(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to ""): File {
+        val scale = 3
+        val bmp = android.graphics.Bitmap.createBitmap(W * scale, H * scale, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(android.graphics.Color.WHITE)
+        c.scale(scale.toFloat(), scale.toFloat())
+        val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.app_logo) }.getOrNull()
+        draw(c, grid, start, days, logo, relation)
+        val file = File(File(context.cacheDir, "print").apply { mkdirs() }, fileName(grid, start, days) + ".png")
+        FileOutputStream(file).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        return file
+    }
+
+    /** The unit of a counted amal (মিনিট, পৃষ্ঠা, আয়াত, বার), from its cells or its "লক্ষ্য ৩০ মিনিট" note. */
+    private fun unitOf(row: com.muhasabah.app.data.site.AmalGridRow): String? =
+        row.cells.firstNotNullOfOrNull { it.unit?.trim()?.takeIf(String::isNotEmpty) }
+            ?: Regex("লক্ষ্য\\s*\\S+\\s+(.+)").find(row.note)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty)
+
+    private fun fileName(grid: AmalGrid, start: LocalDate, days: Int): String {
+        val safe = grid.memberName.ifBlank { "amalnama" }.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim()
+        return "আমলনামা - $safe - $start - $days দিন"
+    }
+
+    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?, relation: Pair<String, String>) {
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = 9f }
         val bold = TextPaint(text).apply { typeface = Typeface.DEFAULT_BOLD }
         val line = Paint().apply { color = LINE; style = Paint.Style.STROKE; strokeWidth = 0.6f }
@@ -99,36 +125,64 @@ object AmalSheetPdf {
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND; style = Paint.Style.STROKE; strokeWidth = 0.8f }
         c.drawLine(M, M + bandH - 4f, W - M, M + bandH - 4f, rule)
 
-        // Name line (filled from the account; a writing line when blank).
-        val nameY = M + bandH + 22f
-        bold.color = INK; bold.textSize = 10.5f
-        c.drawText("নাম:", M, nameY, bold)
-        val nx = M + bold.measureText("নাম:") + 6f
-        if (grid.memberName.isNotBlank()) {
-            text.color = INK; text.textSize = 11f
-            c.drawText(grid.memberName, nx, nameY, text)
+        // Name and father's / husband's name (a writing line when blank).
+        val nameY = M + bandH + 20f
+        fun field(label: String, value: String, from: Float, to: Float) {
+            bold.color = INK; bold.textSize = 10.5f
+            c.drawText(label, from, nameY, bold)
+            val vx = from + bold.measureText(label) + 6f
+            if (value.isNotBlank()) {
+                text.color = INK; text.textSize = 11f
+                c.drawText(TextUtils.ellipsize(value, text, to - vx - 4f, TextUtils.TruncateAt.END).toString(), vx, nameY - 1f, text)
+            }
+            c.drawLine(vx, nameY + 3f, to, nameY + 3f, line)
         }
-        c.drawLine(nx, nameY + 3f, W / 2f + 40f, nameY + 3f, line)
-        bold.textSize = 10.5f
-        val sigLabel = "উস্তাদজির স্বাক্ষর:"
-        val sx = W / 2f + 60f
-        c.drawText(sigLabel, sx, nameY, bold)
-        c.drawLine(sx + bold.measureText(sigLabel) + 6f, nameY + 3f, W - M, nameY + 3f, line)
+        field("নাম:", grid.memberName, M, W / 2f - 14f)
+        field(relation.first + ":", relation.second, W / 2f + 6f, W - M)
+
+        // The real streak today (not only these printed days), outlined — no fill.
+        var headBottom = nameY + 4f
+        grid.streak?.let { st ->
+            val boxTop = nameY + 12f
+            val r = RectF(M, boxTop, W - M, boxTop + 20f)
+            val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 0.8f }
+            c.drawRoundRect(r, 5f, 5f, frame)
+            val name = com.muhasabah.app.ui.common.shortStreakName(st.label.ifBlank { "তাকবীরে উলা" })
+            bold.color = INK; bold.textSize = 10f
+            val left = "$name: টানা ${bn(st.current)} দিন চলছে"
+            c.drawText(left, M + 8f, boxTop + 13.5f, bold)
+            text.color = INK; text.textSize = 9f
+            val right = listOfNotNull(
+                "সর্বোচ্চ ${bn(st.best)} দিন",
+                if (st.todayDone != null && st.todayTotal != null) "আজ ${bn(st.todayDone)}/${bn(st.todayTotal)} ওয়াক্ত" else null,
+            ).joinToString("  •  ")
+            c.drawText(right, W - M - 8f - text.measureText(right), boxTop + 13.5f, text)
+            headBottom = r.bottom
+        }
 
         // ── Table ──
-        val top = nameY + 14f
+        val top = headBottom + 10f
         val footH = 20f
-        val noteH = 62f
-        val legendH = 14f
+        val noteH = 76f
+        val legendH = 0f
         val serialW = 18f
-        val totalW = 30f
-        val nameW = if (days <= 7) 170f else if (days <= 14) 150f else 128f
-        val dayW = (W - 2 * M - serialW - nameW - totalW) / days
+        val comment = false // the ustad's comment is one box under the table
+        val totalW = if (comment) 86f else 30f
         val headH = 30f
         val rows = grid.rows
         val bottomLimit = H - M - legendH - noteH - 8f
-        val rowH = if (rows.isEmpty()) 20f else ((bottomLimit - top - headH - footH) / rows.size).coerceIn(12f, 30f)
+        val rowH = if (rows.isEmpty()) 20f else ((bottomLimit - top - headH - footH) / rows.size).coerceIn(11f, 21f)
         val fontRow = (rowH * 0.5f).coerceIn(6.5f, 10f)
+        // Counted amals show their unit: "কুরআন তিলাওয়াত (মিনিট)", "দ্বীনি বই পাঠ (পৃষ্ঠা)".
+        val labels = rows.map { row -> unitOf(row)?.let { "${row.title} ($it)" } ?: row.title }
+        // The amal column is as wide as the longest name on one line; day columns keep a minimum width.
+        val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = fontRow }
+        val free = W - 2 * M - serialW - totalW
+        val minDay = if (days <= 7) 34f else if (days <= 14) 22f else 12.5f
+        val baseName = if (days <= 7) 150f else if (days <= 14) 150f else 128f
+        val widest = (labels.maxOfOrNull { namePaint.measureText(it) } ?: 0f) + 12f
+        val nameW = widest.coerceIn(baseName, free - minDay * days)
+        val dayW = (free - nameW) / days
         val tableW = serialW + nameW + dayW * days + totalW
         val x0 = M
 
@@ -142,7 +196,7 @@ object AmalSheetPdf {
 
         // Head row
         cell(x0, top, serialW, headH, BRAND_SOFT)
-        bold.color = BRAND; bold.textSize = 8f
+        bold.color = INK; bold.textSize = 8f
         centered("ক্র.", x0, top, serialW, headH, bold)
         cell(x0 + serialW, top, nameW, headH, BRAND_SOFT)
         bold.textSize = 10f
@@ -152,18 +206,19 @@ object AmalSheetPdf {
             val x = x0 + serialW + nameW + i * dayW
             val friday = d.dayOfWeek == DayOfWeek.FRIDAY
             cell(x, top, dayW, headH, if (friday) FRIDAY else BRAND_SOFT)
-            bold.color = if (friday) 0xFF8A5A00.toInt() else BRAND
-            bold.textSize = if (days > 14) 7.5f else 9.5f
-            centered(bn(d.dayOfMonth), x, top + 2f, dayW, headH * 0.5f, bold)
+            bold.color = INK
+            bold.textSize = if (days > 14) 6.5f else 10f
+            centered(WEEKDAYS[d.dayOfWeek].orEmpty(), x, top + 2f, dayW, headH * 0.5f, bold)
             text.color = MUTED; text.textSize = if (days > 14) 5.2f else 7f
-            centered(WEEKDAYS[d.dayOfWeek].orEmpty(), x, top + headH * 0.48f, dayW, headH * 0.5f, text)
+            centered(bn(d.dayOfMonth) + if (days <= 7) " " + MONTHS[d.monthValue - 1].take(3) else "", x, top + headH * 0.48f, dayW, headH * 0.5f, text)
         }
         cell(x0 + serialW + nameW + days * dayW, top, totalW, headH, BRAND_SOFT)
-        bold.color = BRAND; bold.textSize = 8f
-        centered("মোট", x0 + serialW + nameW + days * dayW, top, totalW, headH, bold)
+        bold.color = INK; bold.textSize = 8.5f
+        centered(if (comment) "উস্তাদজির মন্তব্য" else "মোট", x0 + serialW + nameW + days * dayW, top, totalW, headH, bold)
 
         // Amal rows
-        val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = fontRow }
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.4f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        val thin = Paint(pen).apply { strokeWidth = 0.9f; color = MUTED }
         rows.forEachIndexed { r, row ->
             val y = top + headH + r * rowH
             val bg = if (r % 2 == 1) ZEBRA else 0xFFFFFFFF.toInt()
@@ -171,31 +226,55 @@ object AmalSheetPdf {
             text.color = MUTED; text.textSize = (fontRow - 1f).coerceAtLeast(6f)
             centered(bn(r + 1), x0, y, serialW, rowH, text)
             cell(x0 + serialW, y, nameW, rowH, bg)
-            val layout = StaticLayout.Builder.obtain(row.title, 0, row.title.length, namePaint, (nameW - 10f).toInt())
+            val label = labels[r]
+            // Shrink a little (to 85 %) to stay on one line before wrapping.
+            namePaint.textSize = fontRow
+            val room = nameW - 10f
+            val need = namePaint.measureText(label)
+            if (need > room) namePaint.textSize = (fontRow * room / need).coerceAtLeast(fontRow * 0.85f)
+            val layout = StaticLayout.Builder.obtain(label, 0, label.length, namePaint, room.toInt())
                 .setMaxLines(if (rowH >= 20f) 2 else 1).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(0f, 0.92f).setIncludePad(false).build()
             c.save(); c.translate(x0 + serialW + 5f, y + (rowH - layout.height) / 2); layout.draw(c); c.restore()
             var done = 0
             dates.forEachIndexed { i, d ->
                 val x = x0 + serialW + nameW + i * dayW
-                cell(x, y, dayW, rowH, if (d.dayOfWeek == DayOfWeek.FRIDAY) 0xFFFCF8EE.toInt() else bg)
+                cell(x, y, dayW, rowH, bg)
                 val cellData = colIndex[d.toString()]?.let { row.cells.getOrNull(it) } ?: return@forEachIndexed
-                val (mark, color) = when (cellData.state) {
-                    AmalCellState.DONE -> (cellData.value.ifBlank { "✓" }) to DONE
-                    AmalCellState.PARTIAL -> (cellData.value.ifBlank { "½" }) to PARTIAL
-                    AmalCellState.MISSED -> "✗" to MISSED
-                    AmalCellState.EXEMPT -> "—" to EXEMPT
-                    else -> "" to MUTED
-                }
                 if (cellData.state == AmalCellState.DONE) done++
-                if (mark.isNotEmpty()) {
-                    bold.color = color; bold.textSize = fontRow
-                    centered(mark, x, y, dayW, rowH, bold)
+                val cx = x + dayW / 2
+                val cy = y + rowH / 2
+                val m = minOf(rowH, dayW) * 0.30f
+                when {
+                    // Counted amals (pages, ayat) print their number.
+                    cellData.value.isNotBlank() && (cellData.state == AmalCellState.DONE || cellData.state == AmalCellState.PARTIAL) -> {
+                        bold.color = INK; bold.textSize = fontRow
+                        centered(cellData.value, x, y, dayW, rowH, bold)
+                    }
+                    cellData.state == AmalCellState.DONE -> {
+                        val p = android.graphics.Path().apply {
+                            moveTo(cx - m, cy + m * 0.05f)
+                            lineTo(cx - m * 0.3f, cy + m * 0.75f)
+                            lineTo(cx + m * 1.05f, cy - m * 0.8f)
+                        }
+                        c.drawPath(p, pen)
+                    }
+                    cellData.state == AmalCellState.MISSED -> {
+                        val k = m * 0.75f
+                        c.drawLine(cx - k, cy - k, cx + k, cy + k, pen)
+                        c.drawLine(cx - k, cy + k, cx + k, cy - k, pen)
+                    }
+                    cellData.state == AmalCellState.PARTIAL -> {
+                        bold.color = INK; bold.textSize = fontRow
+                        centered("½", x, y, dayW, rowH, bold)
+                    }
+                    cellData.state == AmalCellState.EXEMPT -> c.drawLine(cx - m * 0.7f, cy, cx + m * 0.7f, cy, thin)
+                    else -> Unit
                 }
             }
             val tx2 = x0 + serialW + nameW + days * dayW
-            cell(tx2, y, totalW, rowH, bg)
-            if (done > 0) {
+            if (!comment) cell(tx2, y, totalW, rowH, bg)
+            if (!comment && done > 0) {
                 bold.color = DONE; bold.textSize = fontRow
                 centered(bn(done), tx2, y, totalW, rowH, bold)
             }
@@ -214,30 +293,24 @@ object AmalSheetPdf {
             bold.color = when { p >= 80 -> DONE; p >= 50 -> PARTIAL; else -> MISSED }
             centered(bn(p) + "%", x, fy, dayW, footH, bold)
         }
-        cell(x0 + serialW + nameW + days * dayW, fy, totalW, footH, HEAD)
-        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BRAND; style = Paint.Style.STROKE; strokeWidth = 1.1f }
+        // The comment column is one tall empty box (amal rows + day-total row).
+        if (comment) c.drawRect(x0 + serialW + nameW + days * dayW, top + headH, x0 + tableW, fy + footH, line)
+        else cell(x0 + serialW + nameW + days * dayW, fy, totalW, footH, HEAD)
+        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.1f }
         c.drawRect(RectF(x0, top, x0 + tableW, fy + footH), frame)
 
-        // ── Notes box ──
+        // ── উস্তাদজির মন্তব্য ও স্বাক্ষর ──
         val ny = fy + footH + 10f
         val noteBox = RectF(M, ny, W - M, ny + noteH)
-        box.color = 0xFFFFFFFF.toInt()
-        c.drawRoundRect(noteBox, 8f, 8f, line)
-        bold.color = BRAND; bold.textSize = 9f
-        c.drawText("মন্তব্য / নিজের মুহাসাবা", M + 8f, ny + 14f, bold)
+        c.drawRoundRect(noteBox, 6f, 6f, line)
+        bold.color = INK; bold.textSize = 9.5f
+        c.drawText("উস্তাদজির মন্তব্য", M + 8f, ny + 14f, bold)
         for (k in 1..2) c.drawLine(M + 8f, ny + 14f + k * 18f, W - M - 8f, ny + 14f + k * 18f, line)
-
-        // ── Legend + footer ──
-        text.textSize = 7.5f; text.color = MUTED
-        val ly = H - M
-        var lx = M
-        listOf("✓ বা সংখ্যা = আদায়" to DONE, "½ = আংশিক" to PARTIAL, "✗ = ছুটে গেছে" to MISSED, "— = ওজর" to EXEMPT).forEach { (label, color) ->
-            text.color = color
-            c.drawText(label, lx, ly, text)
-            lx += text.measureText(label) + 14f
-        }
-        text.color = MUTED
-        val stamp = "আমলনামা অ্যাপ • amalnama.vercel.app"
-        c.drawText(stamp, W - M - text.measureText(stamp), ly, text)
+        val sig = "স্বাক্ষর:"
+        val sy = ny + noteH - 8f
+        bold.textSize = 9f
+        val sx = W - M - 180f
+        c.drawText(sig, sx, sy, bold)
+        c.drawLine(sx + bold.measureText(sig) + 6f, sy + 2f, W - M - 8f, sy + 2f, line)
     }
 }

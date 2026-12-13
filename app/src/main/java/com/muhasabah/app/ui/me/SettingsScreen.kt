@@ -105,7 +105,7 @@ fun MeSettingsScreen() {
     val nav = nav()
     val context = LocalContext.current
     // Site theme + staff links come from the page; the screen works without them (offline).
-    val loader = rememberLoader(Unit) {
+    val loader = rememberLoader(Unit, cacheFirst = false) {
         val flight = site.page("/dashboard/settings")
         SiteSettingsInfo(parseMeSiteTheme(flight), "সাইটের গ্লোবাল চেহারা" in textLeaves(flight.main()))
     }
