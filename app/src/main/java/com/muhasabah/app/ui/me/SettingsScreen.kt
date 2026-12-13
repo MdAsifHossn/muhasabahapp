@@ -82,7 +82,7 @@ private fun AppUpdateCard() {
     var checking by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<com.muhasabah.app.update.AppUpdater.Release?>(null) }
-    MeCard("অ্যাপ আপডেট", Icons.Rounded.SystemUpdate, "এই ফোনে সংস্করণ ${com.muhasabah.app.update.AppUpdater.currentName}। নতুন সংস্করণ এলে অ্যাপ নিজেই জানাবে।") {
+    MeCard("অ্যাপ আপডেট", Icons.Rounded.SystemUpdate, "এই ফোনে সংস্করণ ${com.muhasabah.app.update.AppUpdater.currentName}। নতুন সংস্করণ এলে অ্যাপ নিজে নিজেই আপডেট হয়ে যায়।") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(note ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             OutlinedButton(enabled = !checking, onClick = {
