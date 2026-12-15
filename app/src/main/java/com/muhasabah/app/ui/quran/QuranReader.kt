@@ -246,7 +246,7 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
         val index = player.playingIndex
         if (index >= 0) {
             ayahs.getOrNull(index)?.let(::markSeen)
-            if (!controller.isFullyVisible(index)) controller.scrollTo(index, animate = true, center = true)
+            controller.follow(index)
         }
     }
 
@@ -523,6 +523,46 @@ private class ReaderController(val ayahs: List<Ayah>, val view: String) {
         val lastVisible = info.visibleItemsInfo.last()
         if (lastVisible.index == total - 1 && lastVisible.offset + lastVisible.size <= info.viewportEndOffset) return 1f
         return ((first.index + within) / (total - 1)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Audio moved on to ayah [index]: keep it in view with ONE gentle scroll, and only when needed. (It used to
+     * scroll the ayah to the very top and then back down a third of the screen, which looked like a jump, and in
+     * the mushaf view it did that for every ayah.)
+     */
+    suspend fun follow(index: Int) {
+        val row = rowOf.getOrNull(index) ?: return
+        fun place(): Pair<Int, Int>? {
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == row } ?: return null
+            val r = rows[row]
+            if (r is ReaderRow.Chunk) {
+                val layout = layouts[row] ?: return null
+                val st = starts[row] ?: return null
+                val line = layout.getLineForOffset(st[index - r.from])
+                val top = item.offset + chunkPadPx + layout.getLineTop(line).toInt()
+                return top to (layout.getLineBottom(line) - layout.getLineTop(line)).toInt()
+            }
+            return item.offset to item.size
+        }
+        var at = place()
+        if (at == null) {
+            // Far away (the reader scrolled elsewhere): go there directly, then settle smoothly below.
+            listState.scrollToItem(row)
+            awaitFrame()
+            at = place() ?: return
+        }
+        val info = listState.layoutInfo
+        val top = info.viewportStartOffset
+        val bottom = info.viewportEndOffset
+        val height = bottom - top
+        val (y, size) = at
+        val margin = height / 12
+        // Already comfortably on screen (start visible, and the ayah fits or has the upper part of the screen): stay.
+        val fits = size <= height - 2 * margin
+        if (y >= top + margin / 2 && (if (fits) y + size <= bottom - margin else y <= top + height / 3)) return
+        val target = top + if (fits && size < height / 2) height / 6 else margin
+        listState.animateScrollBy((y - target).toFloat(), androidx.compose.animation.core.tween(550, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
 
     suspend fun scrollTo(index: Int, animate: Boolean, center: Boolean = false) {

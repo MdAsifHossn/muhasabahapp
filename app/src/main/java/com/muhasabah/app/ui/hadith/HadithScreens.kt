@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -102,7 +108,17 @@ fun HadithSectionsScreen(bookId: String, onBack: () -> Unit, onOpen: (Int) -> Un
     val loader = rememberLoader(bookId) { catalog.hadithSections(bookId) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    Scaffold(topBar = { AppTopBar(book?.nameBn ?: "হাদীস", subtitle = book?.compilerBn, onBack = onBack) }) { padding ->
+    val allSections = (loader.state as? Load.Ready)?.value
+    Scaffold(topBar = {
+        AppTopBar(book?.nameBn ?: "হাদীস", subtitle = book?.compilerBn, onBack = onBack, actions = {
+            if (allSections != null) HadithJumpBox { n ->
+                allSections.firstOrNull { n >= it.first && n <= it.last }?.let { sec ->
+                    HadithJump.book = bookId; HadithJump.pending = n
+                    onOpen(sec.number); null
+                } ?: "এই কিতাবে হাদীস নং ${bn(n)} পাওয়া যায়নি"
+            }
+        })
+    }) { padding ->
         Box(Modifier.padding(padding)) {
             LoadContent(loader) { sections ->
                 val q = query.trim().lowercase()
@@ -153,13 +169,29 @@ fun HadithReaderScreen(bookId: String, section: Int, onBack: () -> Unit, onOpen:
     }
     val info = (meta.state as? Load.Ready)?.value
     val loader = rememberLoader(bookId to section) { application.api.hadith(bookId, section) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var highlight by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Scaffold(
         topBar = {
+            val ready = (loader.state as? Load.Ready)?.value
             AppTopBar(
                 title = info?.second?.title ?: "অধ্যায় ${bn(section)}",
                 subtitle = info?.first?.nameBn,
                 onBack = onBack,
+                actions = {
+                    if (ready != null) HadithJumpBox { n ->
+                        val i = ready.hadiths.indexOfFirst { it.number == n }
+                        when {
+                            i >= 0 -> { highlight = n; scope.launch { listState.animateScrollToItem(i) }; null }
+                            else -> info?.third.orEmpty().firstOrNull { n >= it.first && n <= it.last }?.let { other ->
+                                HadithJump.book = bookId; HadithJump.pending = n
+                                onOpen(other.number); null
+                            } ?: "এই কিতাবে হাদীস নং ${bn(n)} পাওয়া যায়নি"
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -167,9 +199,16 @@ fun HadithReaderScreen(bookId: String, section: Int, onBack: () -> Unit, onOpen:
             LoadContent(loader) { payload ->
                 val sections = info?.third.orEmpty()
                 val index = sections.indexOfFirst { it.number == section }
-                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Arrived here from the number box (this chapter has that hadith): go straight to it.
+                androidx.compose.runtime.LaunchedEffect(payload) {
+                    val want = HadithJump.pending?.takeIf { HadithJump.book == bookId } ?: return@LaunchedEffect
+                    HadithJump.pending = null
+                    val i = payload.hadiths.indexOfFirst { it.number == want }
+                    if (i >= 0) { highlight = want; listState.scrollToItem(i) }
+                }
+                LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(payload.hadiths, key = { it.number }) { hadith ->
-                        HadithCard(hadith, allSahih = info?.first?.allSahih == true, book = bookId, section = section)
+                        HadithCard(hadith, allSahih = info?.first?.allSahih == true, book = bookId, section = section, highlighted = hadith.number == highlight)
                     }
                     item {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -211,11 +250,11 @@ private fun grade(entry: HadithEntry, allSahih: Boolean, p: AppPalette): Grade? 
 }
 
 @Composable
-private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, section: Int) {
+private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, section: Int, highlighted: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val saved by remember(book) { com.muhasabah.app.data.site.MeHadithBookmarks.all(context) }.collectAsState()
     val isSaved = saved.any { it.book == book && it.number == hadith.number }
-    SectionCard {
+    SectionCard(if (highlighted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("হাদীস নং ${bn(hadith.number)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -242,6 +281,67 @@ private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, sec
                 Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(hadith.text, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** A hadith number typed in one screen, to be shown when its chapter opens. */
+internal object HadithJump {
+    var book: String? = null
+    var pending: Int? = null
+}
+
+/** "১২৩" / "123" → 123. */
+private fun hadithNumberOf(s: String): Int? =
+    s.trim().map { ch -> if (ch in '০'..'৯') '0' + (ch - '০') else ch }.joinToString("").toIntOrNull()
+
+/**
+ * Small "হাদীস নং" box in the top bar (opposite the back button, so it stays while the hadiths scroll): type a
+ * number and go straight to that hadith. [go] returns a message to show when the number is not there, else null.
+ */
+@Composable
+private fun HadithJumpBox(go: (Int) -> String?) {
+    var value by rememberSaveable { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val c = MaterialTheme.colorScheme
+    fun submit() {
+        val n = hadithNumberOf(value)
+        val error = if (n == null) "সঠিক নম্বর লিখুন" else go(n)
+        if (error == null) focus.clearFocus()
+        else android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    Row(
+        Modifier
+            .padding(end = 10.dp)
+            .height(42.dp)
+            .width(128.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(c.surfaceContainerHigh)
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = { v -> value = v.filter { it.isDigit() }.take(6) },
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Go,
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { submit() }),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text("হাদীস নং", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1)
+                    inner()
+                }
+            },
+        )
+        androidx.compose.material3.IconButton(onClick = { submit() }, enabled = value.isNotBlank(), modifier = Modifier.size(42.dp)) {
+            Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = "যান", tint = if (value.isNotBlank()) c.primary else c.onSurfaceVariant)
         }
     }
 }

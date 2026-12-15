@@ -159,9 +159,17 @@ fun ForbiddenGlow(modifier: Modifier = Modifier) {
     }
     if (!active) return
     val red = palette.danger
-    val pulse by rememberInfiniteTransition(label = "forbidden").animateFloat(
-        0.45f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse",
-    )
+    // Pulses three times when the forbidden time starts (or the screen opens), then stays lit. Pulsing for the
+    // whole 15–20 minutes redrew every screen 60 times a second and made scrolling and page changes stutter.
+    val pulseAnim = remember { androidx.compose.animation.core.Animatable(0.45f) }
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            pulseAnim.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+            pulseAnim.animateTo(0.45f, tween(800, easing = FastOutSlowInEasing))
+        }
+        pulseAnim.animateTo(0.85f, tween(800, easing = FastOutSlowInEasing))
+    }
+    val pulse by pulseAnim.asState()
     Canvas(modifier.fillMaxSize()) {
         val w = 22.dp.toPx() + 10.dp.toPx() * pulse
         val c = red.copy(alpha = 0.55f * pulse)

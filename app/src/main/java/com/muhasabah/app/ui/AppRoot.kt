@@ -127,6 +127,7 @@ private val siteLinks: List<SiteLink> by lazy {
 }
 
 private const val TAB_SLIDE_MS = 320
+private const val PAGE_MS = 300
 
 @Composable
 fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
@@ -239,15 +240,17 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
                     enterTransition = {
                         val from = tabIndex(initialState); val to = tabIndex(targetState)
                         if (from >= 0 && to >= 0) slideInHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { if (to > from) it else -it }
-                        else fadeIn(tween(240)) + slideInHorizontally(tween(280)) { it / 10 }
+                        // Opening a page: it slides in over the old one, which moves back a little. Slides only, no fades:
+                        // fading a whole page makes the phone draw it twice every frame, which is what made pages stutter.
+                        else slideInHorizontally(tween(PAGE_MS, easing = FastOutSlowInEasing)) { it }
                     },
                     exitTransition = {
                         val from = tabIndex(initialState); val to = tabIndex(targetState)
-                        if (from >= 0 && to >= 0) slideOutHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { if (to > from) -it / 3 else it / 3 } + fadeOut(tween(TAB_SLIDE_MS))
-                        else fadeOut(tween(180))
+                        if (from >= 0 && to >= 0) slideOutHorizontally(tween(TAB_SLIDE_MS, easing = FastOutSlowInEasing)) { if (to > from) -it / 3 else it / 3 }
+                        else slideOutHorizontally(tween(PAGE_MS, easing = FastOutSlowInEasing)) { -it / 4 }
                     },
-                    popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(280)) { -it / 10 } },
-                    popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { it / 10 } },
+                    popEnterTransition = { slideInHorizontally(tween(PAGE_MS, easing = FastOutSlowInEasing)) { -it / 4 } },
+                    popExitTransition = { slideOutHorizontally(tween(PAGE_MS, easing = FastOutSlowInEasing)) { it } },
                 ) {
                     coreGraph(nav)
                     dashboardGraph()

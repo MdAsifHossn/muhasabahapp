@@ -60,10 +60,23 @@ internal fun AnnotatedString.Builder.appendTajweed(arabic: String, spans: List<I
         val end = spans[i + 1]
         val rule = RULES.getOrNull(spans[i + 2])
         if (rule != null && start in 0 until end && end <= arabic.length) {
-            addStyle(SpanStyle(color = rule.color(dark)), base + start, base + end)
+            // A colour change inside one letter (letter in one colour, its shadda / fatha / kasra in another) makes
+            // Android draw the marks on their own, without the font placing them: they slide onto each other or
+            // onto the letter. So each span is widened to whole letters (base letter + all its marks).
+            var s = start
+            while (s > 0 && isMark(arabic[s])) s--
+            var e = end
+            while (e < arabic.length && isMark(arabic[e])) e++
+            addStyle(SpanStyle(color = rule.color(dark)), base + s, base + e)
         }
         i += 3
     }
+}
+
+/** Harakat, shadda, sukun, small high letters, dagger alif: drawn on the letter before them. */
+private fun isMark(c: Char): Boolean = when (Character.getType(c).toByte()) {
+    Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true
+    else -> false
 }
 
 // Pause (waqf) signs written as their own "word": ۖ ۗ ۘ ۙ ۚ ۛ ۜ, small high ط ج etc. (IndoPak ؕ), with the small marks
@@ -71,12 +84,14 @@ internal fun AnnotatedString.Builder.appendTajweed(arabic: String, spans: List<I
 private val WAQF = Regex(" ([\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E4\u06EA-\u06ED]+) ")
 
 /**
- * The text has "word ۚ word": the sign sits on the space and the font hangs it towards the next word, so with a
- * normal space after it the sign runs into that word and the pause gap disappears. Widens the space after the
- * sign to an em space. One character for one, so tajweed spans still line up.
+ * The text has "word ۚ word": the sign sits on the space before it and the font hangs it towards the next word.
+ * With normal spaces the sign touches the next word; with an em space after it, it clears the next word but the
+ * gap on the other side (the normal space it sits on) looked too wide. So: the space the sign sits on becomes a
+ * hair space, the space after it an em space — the sign stays clear of the next word and the gaps are even.
+ * One character for one, so tajweed spans still line up.
  */
 internal fun quranWaqfSpacing(arabic: String): String =
-    if (arabic.indexOf(' ') < 0) arabic else WAQF.replace(arabic) { " " + it.groupValues[1] + "\u2003" }
+    if (arabic.indexOf(' ') < 0) arabic else WAQF.replace(arabic) { "\u200A" + it.groupValues[1] + "\u2003" }
 
 /** True when the reader page is dark (tajweed colours then use lighter tones). */
 @Composable

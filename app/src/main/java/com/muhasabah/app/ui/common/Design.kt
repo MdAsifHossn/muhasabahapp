@@ -44,6 +44,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,12 +89,28 @@ fun Modifier.bounceClick(enabled: Boolean = true, pressedScale: Float = 0.96f, o
  * Entrance: fades in while rising a little and settling from 97% scale. Every card, hero and tile uses it,
  * so screens build up softly instead of popping in.
  */
-fun Modifier.appear(delayMillis: Int = 0, rise: Dp = 18.dp): Modifier = composed {
-    val progress = remember { Animatable(0f) }
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.appear(delayMillis: Int = 0, rise: Dp = 18.dp): Modifier = this
+
+/*
+ * Cards no longer fade in one by one: a half-transparent card is drawn into its own off-screen buffer on every
+ * frame, and that ran exactly while the page was sliding in — the main reason opening a page stuttered. The page
+ * slide alone is the animation now. Old version kept below for reference.
+ */
+@Suppress("unused")
+private fun Modifier.appearFade(delayMillis: Int = 0, rise: Dp = 18.dp): Modifier = composed {
+    // Only the first time: coming back to a page (Back) shows it as it was, without every card fading in again.
+    var shown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val progress = remember { Animatable(if (shown) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
-        progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        if (progress.value < 1f) {
+            if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
+            progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        }
+        shown = true
     }
+    // Restored as already shown: no layer at all. (Not read from the animation here, so it never recomposes per frame.)
+    if (remember { shown }) return@composed Modifier
     graphicsLayer {
         val v = progress.value
         alpha = v
@@ -114,8 +131,10 @@ fun Modifier.softShadow(shape: Shape, elevation: Dp = 8.dp): Modifier {
         p.dark -> Color.Black
         else -> MaterialTheme.colorScheme.primary
     }
-    val e = if (p.soft) elevation * 1.6f else elevation
-    return shadow(e, shape, clip = false, ambientColor = tint.copy(alpha = if (p.soft) 0.30f else 0.18f), spotColor = tint.copy(alpha = if (p.soft) 0.42f else 0.28f))
+    // Kept small on purpose: the phone redraws every shadow on each frame while a page scrolls or slides, and big
+    // soft shadows (they were 1.6× this, up to 22dp) were the largest cost of a frame — pages stuttered.
+    val e = minOf(elevation, 6.dp)
+    return shadow(e, shape, clip = false, ambientColor = tint.copy(alpha = if (p.soft) 0.34f else 0.20f), spotColor = tint.copy(alpha = if (p.soft) 0.46f else 0.30f))
 }
 
 /** Card face: a light top edge fading down — reads as a lit, raised surface. */
@@ -191,14 +210,16 @@ fun HeroCard(
     }
 }
 
-/** Moving lights in the theme colours + a slowly turning eight-point star (রুবউল হিযব). */
+/**
+ * Soft lights in the theme colours + an eight-point star (রুবউল হিযব). Drawn once and then still: when they
+ * moved forever the home screen redrew 60 times a second, so screen changes and scrolling stuttered.
+ */
 @Composable
 private fun HeroDecoration(modifier: Modifier) {
     val p = palette
-    val motion = rememberInfiniteTransition(label = "hero")
-    val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
-    val turn by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "turn")
-    val breathe by motion.animateFloat(0.75f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    val drift = 0.35f
+    val turn = 12f
+    val breathe = 1f
     val glowA = p.glowA
     val glowB = p.glowB
     val lineColor = if (p.onHero.red < 0.5f) Color.Black else Color.White
@@ -245,9 +266,12 @@ fun HeroGlass(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes
 fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
     val p = palette
     val shape = if (p.soft) RoundedCornerShape(14.dp) else RoundedCornerShape(10.dp)
+    // One light sweep when the button appears (not forever: that kept the screen redrawing). Read only while
+    // drawing, so the sweep never recomposes the button.
     val shine = if (primary) {
-        val t = rememberInfiniteTransition(label = "shine")
-        t.animateFloat(-0.4f, 1.6f, infiniteRepeatable(tween(4200, delayMillis = 600, easing = LinearEasing)), label = "sweep").value
+        val sweep = remember { Animatable(-0.4f) }
+        LaunchedEffect(Unit) { sweep.animateTo(1.6f, tween(1400, delayMillis = 900, easing = LinearEasing)) }
+        sweep
     } else null
     Row(
         modifier
@@ -259,7 +283,7 @@ fun HeroButton(text: String, icon: ImageVector?, modifier: Modifier = Modifier, 
             .then(
                 if (shine != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                     drawContent()
-                    val x = size.width * shine
+                    val x = size.width * shine.value
                     drawRect(
                         Brush.linearGradient(
                             listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), Color.Transparent),
