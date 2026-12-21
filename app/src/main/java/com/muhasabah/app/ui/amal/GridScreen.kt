@@ -520,8 +520,8 @@ private fun cellBackground(state: AmalCellState): Color =
 private val NAME_W = 132.dp
 private val DAY_W = 46.dp
 private val HEAD_H = 58.dp
-// Short rows so more amals fit on a phone screen (3 lines of the 11 sp name still fit).
-private val ROW_H = 42.dp
+// Short rows so more amals fit on a phone screen (2 lines of the 11 sp name fit).
+private val ROW_H = 36.dp
 private val FOOT_H = 36.dp
 
 /** Paper-style grid: amal names fixed on the left, days scroll sideways (newest visible first). */
@@ -550,7 +550,7 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                         verticalArrangement = Arrangement.Center,
                     ) {
                         // Only the amal's name: points / targets are worked out on the server and not shown here.
-                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(FOOT_H).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
