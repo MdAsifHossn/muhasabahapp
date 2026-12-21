@@ -46,7 +46,8 @@ object AmalSheetPdf {
     /** A missed takbir-e-ula: clearly darker red than other misses, so the ustad sees it at once on paper. */
     private const val TAKBIR_MISSED_BG = 0xFFEE9A9A.toInt()
     /** Diagonal lines on cells of an amal that is not due that day (Friday-only amals on other days). */
-    private const val HATCH = 0xFFC9C9C9.toInt()
+    /** Cell of an amal not due that day (Friday-only amals on other days). */
+    private const val OFF_DAY_BG = 0xFFE2E2E2.toInt()
     private const val DONE = INK
     private const val PARTIAL = INK
     private const val MISSED = INK
@@ -229,7 +230,6 @@ object AmalSheetPdf {
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val tick = Paint(pen).apply { strokeWidth = if (days > 14) 1.5f else 1.8f }
         val thin = Paint(pen).apply { strokeWidth = 0.9f; color = MUTED }
-        val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HATCH; strokeWidth = 0.5f }
         val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = fontRow }
         fun drawTick(cx: Float, cy: Float, m: Float) {
             val p = android.graphics.Path().apply {
@@ -262,13 +262,9 @@ object AmalSheetPdf {
                 val cellData = colIndex[d.toString()]?.let { row.cells.getOrNull(it) }
                 val missedBg = if (row.isTakbir()) TAKBIR_MISSED_BG else MISSED_BG
                 cell(x, y, dayW, rowH, if (cellData?.state == AmalCellState.MISSED) missedBg else bg)
-                // Not due this day (Friday-only amals): light diagonal lines instead of an empty box.
+                // Not due this day (Friday-only amals): a plain gray box.
                 if (cellData == null || cellData.state == AmalCellState.OFF_DAY) {
-                    c.save(); c.clipRect(x, y, x + dayW, y + rowH)
-                    var hx = x - rowH
-                    while (hx < x + dayW) { c.drawLine(hx, y + rowH, hx + rowH, y, hatch); hx += 4.5f }
-                    c.restore()
-                    c.drawRect(x, y, x + dayW, y + rowH, line)
+                    cell(x, y, dayW, rowH, OFF_DAY_BG)
                     return@forEachIndexed
                 }
                 val cx = x + dayW / 2

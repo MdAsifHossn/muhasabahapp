@@ -69,6 +69,7 @@ import com.muhasabah.app.data.site.AmalnamaDay
 import com.muhasabah.app.data.site.DailyFormItem
 import com.muhasabah.app.data.site.amalScore
 import com.muhasabah.app.data.site.initialValue
+import com.muhasabah.app.data.site.tickOrCount
 import com.muhasabah.app.data.site.parseAmalnama
 import com.muhasabah.app.data.site.saveAmalnama
 import com.muhasabah.app.data.site.setPeriodDay
@@ -411,6 +412,8 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
         }
         else -> {
             val n = (value as? Number)?.toDouble() ?: 0.0
+            // মিসওয়াক: a tick (value true) or a count.
+            val ticked = value == true && item.tickOrCount
             Column(Modifier.padding(vertical = 6.dp)) {
                 ItemTitle(item, Modifier)
                 val target = item.targetValue
@@ -433,7 +436,22 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f),
                     )
-                    if (target != null && target > 0) {
+                    if (item.tickOrCount) {
+                        Spacer(Modifier.width(10.dp))
+                        val colors = if (ticked) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color) else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = color)
+                        Button(
+                            onClick = { text = ""; onChange(if (ticked) 0.0 else true) },
+                            enabled = !readOnly,
+                            colors = colors,
+                            border = if (ticked) null else androidx.compose.foundation.BorderStroke(1.dp, color),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (ticked) "টিক দেওয়া" else "শুধু টিক", maxLines = 1)
+                        }
+                    } else if (target != null && target > 0) {
                         Spacer(Modifier.width(10.dp))
                         val reached = n >= target
                         androidx.compose.material3.FilledTonalButton(
@@ -444,18 +462,11 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         ) {
                             Icon(if (reached) Icons.Rounded.CheckCircle else Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(
-                                when {
-                                    target == 1.0 -> if (reached) "সম্পন্ন হয়েছে" else "সম্পন্ন"
-                                    reached -> "পূরণ হয়েছে"
-                                    else -> "লক্ষ্য ${bn(trim(target))} পূরণ"
-                                },
-                                maxLines = 1,
-                            )
+                            Text(if (reached) "পূরণ হয়েছে" else "লক্ষ্য ${bn(trim(target))} পূরণ", maxLines = 1)
                         }
                     }
                 }
-                if (target != null && target > 0) {
+                if (target != null && target > 0 && !item.tickOrCount) {
                     androidx.compose.material3.LinearProgressIndicator(
                         progress = { (n / target).toFloat().coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(4.dp)),

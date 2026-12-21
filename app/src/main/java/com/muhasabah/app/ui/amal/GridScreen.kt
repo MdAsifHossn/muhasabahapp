@@ -514,7 +514,8 @@ private fun Legend() {
 
 @Composable
 private fun cellBackground(state: AmalCellState): Color =
-    if (state == AmalCellState.OFF_DAY) MaterialTheme.colorScheme.surface else cellColor(state).copy(alpha = 0.14f)
+    // Not due that day (e.g. a Friday amal on other days): plain gray.
+    if (state == AmalCellState.OFF_DAY) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else cellColor(state).copy(alpha = 0.14f)
 
 private val NAME_W = 132.dp
 private val DAY_W = 46.dp
@@ -586,17 +587,6 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
     }
 }
 
-/** Light diagonal lines on a cell whose amal is not due that day (Friday-only amals on other days). */
-private fun Modifier.offDayHatch(color: androidx.compose.ui.graphics.Color) = drawBehind {
-    val step = 7.dp.toPx()
-    val stroke = 0.8.dp.toPx()
-    var x = -size.height
-    while (x < size.width) {
-        drawLine(color.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), stroke)
-        x += step
-    }
-}
-
 /** A 3 dp accent bar on the left edge of a row label. */
 private fun Modifier.drawLeftBar(color: androidx.compose.ui.graphics.Color) = drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
 
@@ -621,14 +611,12 @@ private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridC
             Text(col.dayNumber, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (takbirMissed) AmalDanger else if (col.isToday) AmalGold else MaterialTheme.colorScheme.onSurface)
             Text(col.weekday, fontSize = 9.sp, lineHeight = 11.sp, color = if (takbirMissed) AmalDanger else if (col.isFriday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val hatch = MaterialTheme.colorScheme.outlineVariant
         cells.forEachIndexed { r, cell ->
             val state = cell?.state ?: AmalCellState.OFF_DAY
             // A missed takbir-e-ula gets a darker red than other misses, so it stands out.
             val bg = if (state == AmalCellState.MISSED && takbirRows.getOrElse(r) { false }) AmalDanger.copy(alpha = 0.38f) else cellBackground(state)
             Box(
                 Modifier.fillMaxWidth().height(ROW_H).background(bg)
-                    .then(if (state == AmalCellState.OFF_DAY) Modifier.offDayHatch(hatch) else Modifier)
                     .border(0.25.dp, line).clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) { CellMark(cell) }

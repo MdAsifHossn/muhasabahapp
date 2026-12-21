@@ -172,10 +172,21 @@ fun parseAmalnama(flight: Flight, day: String, dateKey: String? = null): Amalnam
     )
 }
 
+/**
+ * মিসওয়াক-type amal (website: src/lib/amal-tick.ts): a count amal with target 1 that can also just be ticked.
+ * A tick is the value true; otherwise the value is the count.
+ */
+val DailyFormItem.tickOrCount: Boolean get() = inputType == "COUNT" && targetValue == 1.0
+
 /** Same rule as the website's calculateAmalItemScore. */
 fun amalScore(item: DailyFormItem, value: Any?): Double = when (item.inputType) {
     "BOOLEAN" -> if (value == true) item.points else 0.0
     "TEXT" -> if ((value as? String)?.isNotBlank() == true) item.points else 0.0
+    // A ticked count amal (মিসওয়াক) is done.
+    else -> if (value == true) item.points else countScore(item, value)
+}
+
+private fun countScore(item: DailyFormItem, value: Any?): Double = when {
     else -> {
         val n = ((value as? Number)?.toDouble() ?: 0.0).coerceAtLeast(0.0)
         val target = item.targetValue
@@ -187,7 +198,7 @@ fun amalScore(item: DailyFormItem, value: Any?): Double = when (item.inputType) 
 fun DailyFormItem.initialValue(): Any = when (inputType) {
     "BOOLEAN" -> (initial as? JsonPrimitive)?.booleanOrNull ?: false
     "TEXT" -> (initial as? JsonPrimitive)?.contentOrNull.orEmpty()
-    else -> (initial as? JsonPrimitive)?.doubleOrNull ?: 0.0
+    else -> if (tickOrCount && (initial as? JsonPrimitive)?.booleanOrNull == true) true else (initial as? JsonPrimitive)?.doubleOrNull ?: 0.0
 }
 
 /** Calls the website's saveDailyAmalnama with the same form fields its page sends. */
@@ -203,6 +214,7 @@ suspend fun SiteBridge.saveAmalnama(day: String, intent: String, note: String, i
             if (v == true) f.add("item_${item.id}", "on")
         } else {
             val text = when (v) {
+                true -> if (item.tickOrCount) "tick" else ""
                 is Double -> if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
                 null -> ""
                 else -> v.toString()
