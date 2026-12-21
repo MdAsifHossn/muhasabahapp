@@ -520,7 +520,8 @@ private fun cellBackground(state: AmalCellState): Color =
 private val NAME_W = 132.dp
 private val DAY_W = 46.dp
 private val HEAD_H = 58.dp
-private val ROW_H = 52.dp
+// Short rows so more amals fit on a phone screen (3 lines of the 11 sp name still fit).
+private val ROW_H = 42.dp
 private val FOOT_H = 36.dp
 
 /** Paper-style grid: amal names fixed on the left, days scroll sideways (newest visible first). */
