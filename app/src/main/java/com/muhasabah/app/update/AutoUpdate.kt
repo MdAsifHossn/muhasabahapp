@@ -129,7 +129,7 @@ object AutoUpdate {
         install(context, file)
     }
 
-    private fun install(context: Context, file: File) {
+    fun install(context: Context, file: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)

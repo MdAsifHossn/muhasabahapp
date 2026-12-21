@@ -14,6 +14,7 @@ import android.text.TextUtils
 import com.muhasabah.app.R
 import com.muhasabah.app.data.site.AmalCellState
 import com.muhasabah.app.data.site.AmalGrid
+import com.muhasabah.app.data.site.booksOn
 import com.muhasabah.app.ui.common.bn
 import java.io.File
 import java.io.FileOutputStream
@@ -38,10 +39,14 @@ object AmalSheetPdf {
     private const val BRAND_SOFT = 0xFFF3F3F3.toInt()
     private const val FRIDAY = 0xFFF3F3F3.toInt()
     /** Header of a day whose takbir-e-ula was missed: light red fill, red text. */
-    private const val TAKBIR_MISSED = 0xFFF8D4D4.toInt()
+    private const val TAKBIR_MISSED = 0xFFF3B9B9.toInt()
     private const val TAKBIR_MISSED_INK = 0xFFB3261E.toInt()
     /** A ✗ cell: light red behind the cross. */
     private const val MISSED_BG = 0xFFFBE1E1.toInt()
+    /** A missed takbir-e-ula: clearly darker red than other misses, so the ustad sees it at once on paper. */
+    private const val TAKBIR_MISSED_BG = 0xFFEE9A9A.toInt()
+    /** Diagonal lines on cells of an amal that is not due that day (Friday-only amals on other days). */
+    private const val HATCH = 0xFFC9C9C9.toInt()
     private const val DONE = INK
     private const val PARTIAL = INK
     private const val MISSED = INK
@@ -57,11 +62,11 @@ object AmalSheetPdf {
 
     /** Writes the PDF to the cache and returns it. [grid] supplies the amal list and the days already filled in. */
     /** [relation]: ("পিতার নাম" or "স্বামীর নাম", the typed name — blank leaves a writing line). */
-    fun build(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to ""): File {
+    fun build(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to "", books: List<String> = emptyList()): File {
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, 1).create())
         val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.app_logo) }.getOrNull()
-        draw(page.canvas, grid, start, days, logo, relation)
+        draw(page.canvas, grid, start, days, logo, relation, books)
         doc.finishPage(page)
         val dir = File(context.cacheDir, "print").apply { mkdirs() }
         val safe = grid.memberName.ifBlank { "amalnama" }.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim()
@@ -72,14 +77,14 @@ object AmalSheetPdf {
     }
 
     /** Same sheet as a PNG (3× the A4 page, ~1785×2526 px) for WhatsApp / gallery. */
-    fun buildImage(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to ""): File {
+    fun buildImage(context: Context, grid: AmalGrid, start: LocalDate, days: Int, relation: Pair<String, String> = "পিতার নাম" to "", books: List<String> = emptyList()): File {
         val scale = 3
         val bmp = android.graphics.Bitmap.createBitmap(W * scale, H * scale, android.graphics.Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(android.graphics.Color.WHITE)
         c.scale(scale.toFloat(), scale.toFloat())
         val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.app_logo) }.getOrNull()
-        draw(c, grid, start, days, logo, relation)
+        draw(c, grid, start, days, logo, relation, books)
         val file = File(File(context.cacheDir, "print").apply { mkdirs() }, fileName(grid, start, days) + ".png")
         FileOutputStream(file).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
@@ -115,13 +120,19 @@ object AmalSheetPdf {
         return rest.take(lastQuran + 1) + books + rest.drop(lastQuran + 1)
     }
 
-    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?, relation: Pair<String, String>) {
+    /** [books]: names of the books read in these days, listed beside the ustad's box (only as many as fit). */
+    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?, relation: Pair<String, String>, givenBooks: List<String> = emptyList()) {
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = 9f }
         val bold = TextPaint(text).apply { typeface = Typeface.DEFAULT_BOLD }
         val line = Paint().apply { color = LINE; style = Paint.Style.STROKE; strokeWidth = 0.6f }
         val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val end = start.plusDays(days - 1L)
         val dates = (0 until days).map { start.plusDays(it.toLong()) }
+        // Books read on these days (from the khata) unless the caller gave a list.
+        val books = givenBooks.ifEmpty {
+            val index = grid.columns.withIndex().associate { (i, col) -> col.key to i }
+            grid.booksOn(dates.mapNotNull { index[it.toString()] })
+        }
 
         // ── Header, compact: logo + name of the app on the left; dates and the takbir streak on the right ──
         var tx = M
@@ -210,13 +221,15 @@ object AmalSheetPdf {
             bold.textSize = if (days > 14) 6.5f else if (days > 7) 8f else 9f
             centered(WEEKDAYS[d.dayOfWeek].orEmpty(), x, top + 2f, dayW, headH * 0.5f, bold)
             text.color = if (missed) TAKBIR_MISSED_INK else MUTED; text.textSize = if (days > 14) 5.2f else if (days > 7) 6.5f else 7f
-            centered(bn(d.dayOfMonth) + if (days <= 7) " " + MONTHS[d.monthValue - 1].take(3) else "", x, top + headH * 0.48f, dayW, headH * 0.5f, text)
+            // Just the date: the month is already in the header.
+            centered(bn(d.dayOfMonth), x, top + headH * 0.48f, dayW, headH * 0.5f, text)
         }
 
         // Amal rows. ✓ bold and large; ✗ cells get a light red background.
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val tick = Paint(pen).apply { strokeWidth = if (days > 14) 1.5f else 1.8f }
         val thin = Paint(pen).apply { strokeWidth = 0.9f; color = MUTED }
+        val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HATCH; strokeWidth = 0.5f }
         val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = fontRow }
         fun drawTick(cx: Float, cy: Float, m: Float) {
             val p = android.graphics.Path().apply {
@@ -247,8 +260,17 @@ object AmalSheetPdf {
             dates.forEachIndexed { i, d ->
                 val x = x0 + serialW + nameW + i * dayW
                 val cellData = colIndex[d.toString()]?.let { row.cells.getOrNull(it) }
-                cell(x, y, dayW, rowH, if (cellData?.state == AmalCellState.MISSED) MISSED_BG else bg)
-                if (cellData == null) return@forEachIndexed
+                val missedBg = if (row.isTakbir()) TAKBIR_MISSED_BG else MISSED_BG
+                cell(x, y, dayW, rowH, if (cellData?.state == AmalCellState.MISSED) missedBg else bg)
+                // Not due this day (Friday-only amals): light diagonal lines instead of an empty box.
+                if (cellData == null || cellData.state == AmalCellState.OFF_DAY) {
+                    c.save(); c.clipRect(x, y, x + dayW, y + rowH)
+                    var hx = x - rowH
+                    while (hx < x + dayW) { c.drawLine(hx, y + rowH, hx + rowH, y, hatch); hx += 4.5f }
+                    c.restore()
+                    c.drawRect(x, y, x + dayW, y + rowH, line)
+                    return@forEachIndexed
+                }
                 val cx = x + dayW / 2
                 val cy = y + rowH / 2
                 // Every ✓ the same size: a little smaller than the first bold version.
@@ -282,12 +304,35 @@ object AmalSheetPdf {
         val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.1f }
         c.drawRect(RectF(x0, top, x0 + tableW, fy), frame)
 
-        // ── উস্তাদজির মন্তব্য ও স্বাক্ষর: one short box ──
+        // ── Bottom: ustad's comment + signature on one side, the books read on the other (one page only) ──
         val ny = fy + 8f
+        val split = if (books.isEmpty()) W - M else M + (W - 2 * M) * 0.55f
         // A plain square box: no rounded corners, no writing lines inside.
-        c.drawRect(RectF(M, ny, W - M, ny + noteH), line)
+        c.drawRect(RectF(M, ny, split, ny + noteH), line)
         bold.color = INK; bold.textSize = 9f
         c.drawText("উস্তাদজির মন্তব্য:", M + 8f, ny + 13f, bold)
-        c.drawText("স্বাক্ষর:", W - M - 150f, ny + noteH - 8f, bold)
+        c.drawText("স্বাক্ষর:", split - 110f, ny + noteH - 8f, bold)
+        if (books.isNotEmpty()) {
+            val all = books.distinct()
+            val bx = split + 8f
+            c.drawRect(RectF(bx, ny, W - M, ny + noteH), line)
+            c.drawText("দ্বীনি বই:", bx + 8f, ny + 13f, bold)
+            // As many names as fit in the box (two lines); the rest are left out so it stays on one page.
+            text.color = INK; text.textSize = 8.5f
+            val firstX = bx + 8f + bold.measureText("দ্বীনি বই:") + 5f
+            val rooms = listOf(W - M - firstX - 6f, W - M - bx - 14f)
+            val lines = mutableListOf("")
+            var shown = 0
+            for (b in all) {
+                val cur = lines.last()
+                val piece = if (cur.isEmpty()) b else "$cur, $b"
+                if (text.measureText(piece) <= rooms[lines.size - 1]) { lines[lines.size - 1] = piece; shown++ }
+                else if (lines.size < 2 && text.measureText(b) <= rooms[1]) { lines.add(b); shown++ }
+                else break
+            }
+            if (shown == 0) { lines[0] = TextUtils.ellipsize(all[0], text, rooms[0], TextUtils.TruncateAt.END).toString(); shown = 1 }
+            lines.forEachIndexed { i, l -> c.drawText(l, if (i == 0) firstX else bx + 8f, ny + 13f + 12f * i, text) }
+            if (shown < all.size) { text.color = MUTED; c.drawText("আরও " + bn(all.size - shown) + "টি", W - M - 40f, ny + noteH - 5f, text) }
+        }
     }
 }

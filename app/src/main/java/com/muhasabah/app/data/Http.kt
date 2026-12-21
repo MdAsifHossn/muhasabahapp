@@ -10,6 +10,7 @@ import okhttp3.CacheControl
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -67,14 +68,50 @@ private class OfflineCacheInterceptor : Interceptor {
     }
 }
 
-fun buildHttpClient(context: Context): OkHttpClient =
-    OkHttpClient.Builder()
+/**
+ * Finds a host's address. Some mobile networks fail to answer for the site (or answer with a wrong address)
+ * while Wi-Fi works: then ask Cloudflare / Google directly over HTTPS instead of the operator's DNS.
+ * Answers that worked are kept, so a later failure of both still finds the site.
+ */
+private class FallbackDns(bootstrap: OkHttpClient) : okhttp3.Dns {
+    private val doh = listOf(
+        okhttp3.dnsoverhttps.DnsOverHttps.Builder().client(bootstrap)
+            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+            .bootstrapDnsHosts(listOf("1.1.1.1", "1.0.0.1").map { java.net.InetAddress.getByName(it) })
+            .build(),
+        okhttp3.dnsoverhttps.DnsOverHttps.Builder().client(bootstrap)
+            .url("https://dns.google/dns-query".toHttpUrl())
+            .bootstrapDnsHosts(listOf("8.8.8.8", "8.8.4.4").map { java.net.InetAddress.getByName(it) })
+            .build(),
+    )
+    private val known = java.util.concurrent.ConcurrentHashMap<String, List<java.net.InetAddress>>()
+
+    override fun lookup(hostname: String): List<java.net.InetAddress> {
+        val system = runCatching { okhttp3.Dns.SYSTEM.lookup(hostname) }.getOrNull()
+            ?.filterNot { it.isAnyLocalAddress || it.isLoopbackAddress || it.isSiteLocalAddress }
+        if (!system.isNullOrEmpty()) return system.also { known[hostname] = it }
+        for (resolver in doh) {
+            val found = runCatching { resolver.lookup(hostname) }.getOrNull()
+            if (!found.isNullOrEmpty()) return found.also { known[hostname] = it }
+        }
+        return known[hostname] ?: throw java.net.UnknownHostException(hostname)
+    }
+}
+
+fun buildHttpClient(context: Context): OkHttpClient {
+    val bootstrap = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
+    return OkHttpClient.Builder()
         .cache(Cache(File(context.cacheDir, "http"), 50L * 1024 * 1024))
         .cookieJar(WebViewCookieJar())
         .addInterceptor(OfflineCacheInterceptor())
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .dns(FallbackDns(bootstrap))
+        // Mobile data is often slow to connect and the site can take a while to wake up: wait longer before giving up.
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(45, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
+}
 
 /** Thrown for any failed request; [offline] is true when there was no connection at all. */
 class ApiException(message: String, val offline: Boolean = false, val code: Int = 0) : Exception(message)

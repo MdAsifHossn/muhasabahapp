@@ -70,8 +70,8 @@ data class QuranTafsir(val surah: Int = 0, val ayah: Int = 0, val tafsirId: Int 
 /** Reading preferences (website: quran.prefs.v4). */
 @Serializable
 data class QuranReadPrefs(
-    /** "both" | "arabic" | "bangla" | "mushaf" */
-    val view: String = "mushaf",
+    /** "both" | "arabic" | "bangla" | "mushaf". Default: Arabic with Bangla (people asked for it). */
+    val view: String = "both",
     val arabicPx: Int = 30,
     val banglaPx: Int = 17,
     /** "indopak" | "uthmani" */
@@ -134,6 +134,14 @@ class QuranStore private constructor(context: Context) {
 
     var prefs by mutableStateOf(read("prefs", QuranReadPrefs.serializer()) ?: QuranReadPrefs())
         private set
+
+    init {
+        // Once: the old default was Mushaf; everyone starts on Arabic + Bangla now (they can switch back in settings).
+        if (!sp.getBoolean("viewBothV1", false)) {
+            if (prefs.view == "mushaf") updatePrefs { it.copy(view = "both") }
+            sp.edit().putBoolean("viewBothV1", true).apply()
+        }
+    }
     var lastRead by mutableStateOf(read("lastRead", QuranReadPosition.serializer()))
         private set
     var bookmarks by mutableStateOf(read("bookmarks", ListSerializer(QuranAyahBookmark.serializer())) ?: emptyList())

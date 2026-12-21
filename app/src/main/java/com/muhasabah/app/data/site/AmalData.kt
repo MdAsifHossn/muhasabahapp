@@ -186,7 +186,15 @@ fun amalSiteRange(days: String): String = if (days == "14") "30" else days
 
 enum class AmalCellState { DONE, PARTIAL, MISSED, NO_ENTRY, EXEMPT, OFF_DAY }
 
-data class AmalGridCell(val state: AmalCellState, val value: String, val unit: String?)
+/** [books]: দ্বীনি বই পাঠ — the books read that day (website attribute data-books, one per line). */
+data class AmalGridCell(val state: AmalCellState, val value: String, val unit: String?, val books: List<String> = emptyList())
+
+/** Every book read on the given days (column indexes), once each, in the order first read. */
+fun AmalGrid.booksOn(columns: Iterable<Int>): List<String> {
+    val seen = LinkedHashMap<String, String>()
+    for (i in columns) for (row in rows) for (b in row.cells.getOrNull(i)?.books.orEmpty()) seen.putIfAbsent(bookKey(b), b)
+    return seen.values.toList()
+}
 
 data class AmalGridColumn(
     val key: String,
@@ -302,7 +310,10 @@ fun parseAmalGrid(flight: Flight): AmalGrid {
             note = headLeaves.drop(1).joinToString(" ").replace(" • ", " • ").replace(Regex("\\s+"), " ").trim(),
             cells = dayCells.map { td ->
                 val leaves = td.leaves()
-                AmalGridCell(cellState(td.className), leaves.getOrNull(0).orEmpty(), leaves.getOrNull(1))
+                AmalGridCell(
+                    cellState(td.className), leaves.getOrNull(0).orEmpty(), leaves.getOrNull(1),
+                    td.attr("data-books")?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                )
             },
             missedCount = total.firstOrNull()?.let(::amalNumber) ?: 0,
             anyDone = total.firstOrNull() == "✓",

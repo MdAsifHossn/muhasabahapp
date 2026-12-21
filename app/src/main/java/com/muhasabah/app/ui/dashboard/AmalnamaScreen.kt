@@ -2,6 +2,13 @@ package com.muhasabah.app.ui.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Close
+import com.muhasabah.app.data.site.bookKey
+import com.muhasabah.app.data.site.booksKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,7 +174,14 @@ private fun AmalnamaForm(data: AmalnamaDay, waiting: Boolean = false, onSaved: (
         return
     }
 
-    val values = remember { mutableStateMapOf<String, Any>().apply { data.items.forEach { put(it.id, it.initialValue()) } } }
+    val values = remember {
+        mutableStateMapOf<String, Any>().apply {
+            data.items.forEach { item ->
+                put(item.id, item.initialValue())
+                item.books?.let { put(booksKey(item.id), it) }
+            }
+        }
+    }
     var note by remember { mutableStateOf(data.personalNote) }
     var dirty by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<String?>(null) }
@@ -261,7 +275,7 @@ private fun AmalnamaForm(data: AmalnamaDay, waiting: Boolean = false, onSaved: (
                 }
             }
             groups.forEach { g ->
-                item(key = "cat-" + g.key) { CategoryCard(g, values, readOnly) { id, v -> set(id, v) } }
+                item(key = "cat-" + g.key) { CategoryCard(g, values, readOnly, data.bookOptions) { id, v -> set(id, v) } }
             }
             item {
                 OutlinedTextField(
@@ -342,7 +356,7 @@ private fun SummaryCard(data: AmalnamaDay, percent: Int, score: Double, max: Dou
 private fun trim(d: Double): String = if (d % 1.0 == 0.0) d.toLong().toString() else "%.2f".format(d).trimEnd('0').trimEnd('.')
 
 @Composable
-private fun CategoryCard(group: Group, values: Map<String, Any>, readOnly: Boolean, onChange: (String, Any) -> Unit) {
+private fun CategoryCard(group: Group, values: Map<String, Any>, readOnly: Boolean, bookOptions: List<String>, onChange: (String, Any) -> Unit) {
     val color = categoryColor(group.key)
     val all = group.sections.flatMap { it.second }
     val done = all.count { amalScore(it, values[it.id]) >= it.points }
@@ -361,6 +375,11 @@ private fun CategoryCard(group: Group, values: Map<String, Any>, readOnly: Boole
                 items.forEach { item ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     ItemRow(item, values[item.id], readOnly, color) { onChange(item.id, it) }
+                    if (item.inputType == "PAGES" && item.books != null) {
+                        @Suppress("UNCHECKED_CAST")
+                        val picked = values[booksKey(item.id)] as? List<String> ?: emptyList()
+                        BookPicker(picked, bookOptions, readOnly, color) { onChange(booksKey(item.id), it) }
+                    }
                 }
             }
         }
@@ -425,7 +444,14 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         ) {
                             Icon(if (reached) Icons.Rounded.CheckCircle else Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (reached) "পূরণ হয়েছে" else "লক্ষ্য ${bn(trim(target))} পূরণ", maxLines = 1)
+                            Text(
+                                when {
+                                    target == 1.0 -> if (reached) "সম্পন্ন হয়েছে" else "সম্পন্ন"
+                                    reached -> "পূরণ হয়েছে"
+                                    else -> "লক্ষ্য ${bn(trim(target))} পূরণ"
+                                },
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
@@ -439,6 +465,105 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
             }
         }
     }
+}
+
+/**
+ * দ্বীনি বই পাঠ: which books were read that day. Several can be picked from the member's own list, and a new name
+ * can be added (it joins their list when the amalnama is saved). The same book never goes in twice.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BookPicker(books: List<String>, options: List<String>, readOnly: Boolean, color: Color, onChange: (List<String>) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("আজ কোন কোন বই পড়েছেন?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (books.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                books.forEach { title ->
+                    Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = 0.12f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = if (readOnly) 12.dp else 2.dp)) {
+                            Text(title, color = color, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 6.dp).weight(1f, fill = false))
+                            if (!readOnly) {
+                                IconButton(onClick = { onChange(books.filterNot { bookKey(it) == bookKey(title) }) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "বাদ দিন", tint = color, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (readOnly) {
+            Text("কোনো বই লেখা হয়নি", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!readOnly) {
+            OutlinedButton(onClick = { open = true }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (books.isEmpty()) "বই বাছুন" else "বই বদলান / যোগ করুন")
+            }
+        }
+    }
+    if (open) BookDialog(books, options, color, onDismiss = { open = false }) { onChange(it); open = false }
+}
+
+@Composable
+private fun BookDialog(books: List<String>, options: List<String>, color: Color, onDismiss: () -> Unit, onDone: (List<String>) -> Unit) {
+    // Every name to show: the member's list plus names picked earlier that are not in it yet.
+    val all = remember { androidx.compose.runtime.mutableStateListOf<String>().apply { (options + books).forEach { t -> if (none { bookKey(it) == bookKey(t) }) add(t) } } }
+    val picked = remember { androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(books.map(::bookKey)) } }
+    var draft by remember { mutableStateOf("") }
+    var hint by remember { mutableStateOf<String?>(null) }
+    fun addDraft() {
+        val clean = java.text.Normalizer.normalize(draft, java.text.Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim().take(180)
+        if (clean.length < 2) return
+        val known = all.firstOrNull { bookKey(it) == bookKey(clean) }
+        if (known != null) {
+            hint = "এই বইটি আগেই তালিকায় আছে — বাছা হলো।"
+        } else {
+            all.add(clean)
+            hint = null
+        }
+        if (bookKey(clean) !in picked) picked.add(bookKey(clean))
+        draft = ""
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("কোন কোন বই পড়েছেন?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (all.isEmpty()) Text("আপনার তালিকায় এখনো কোনো বই নেই। নিচে নাম লিখে যোগ করুন।", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    all.forEach { title ->
+                        val on = bookKey(title) in picked
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { if (on) picked.remove(bookKey(title)) else picked.add(bookKey(title)) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+                            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(180); hint = null },
+                        singleLine = true,
+                        placeholder = { Text("নতুন বইয়ের নাম") },
+                        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { addDraft() }),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.FilledTonalButton(onClick = { addDraft() }, enabled = draft.trim().length >= 2, shape = RoundedCornerShape(10.dp)) { Text("যোগ") }
+                }
+                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color) }
+            }
+        },
+        confirmButton = { Button(onClick = { if (draft.isNotBlank()) addDraft(); onDone(all.filter { bookKey(it) in picked }) }) { Text("ঠিক আছে") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("বাতিল") } },
+    )
 }
 
 @Composable

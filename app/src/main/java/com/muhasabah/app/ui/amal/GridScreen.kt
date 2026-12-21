@@ -80,6 +80,7 @@ import com.muhasabah.app.data.site.AMAL_GRID_RANGES
 import com.muhasabah.app.data.site.AmalCellState
 import com.muhasabah.app.data.site.AmalComment
 import com.muhasabah.app.data.site.AmalGrid
+import com.muhasabah.app.data.site.booksOn
 import com.muhasabah.app.data.site.AmalGridCell
 import com.muhasabah.app.data.site.AmalGridColumn
 import com.muhasabah.app.data.site.AmalGridRow
@@ -398,6 +399,18 @@ private fun GridContent(grid: AmalGrid, table: Boolean, onMember: (String) -> Un
         } else {
             items(grid.columns.indices.reversed().toList(), key = { grid.columns[it].key }) { i -> Box(side) { DayCard(grid, i) { openDay(grid.columns[i].key) } } }
         }
+        // দ্বীনি বই: the books read on the days shown.
+        val books = grid.booksOn(grid.columns.indices)
+        if (books.isNotEmpty()) item {
+            Box(side) {
+                SectionCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("এই দিনগুলোতে পড়া দ্বীনি বই", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(books.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         if (grid.columns.isNotEmpty() && table) item { Box(side) { Legend() } }
         grid.truncatedNote?.let { note ->
             item { Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = side.fillMaxWidth()) }
@@ -534,8 +547,8 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                             .padding(horizontal = 8.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (row.note.isNotBlank()) Text(row.note, fontSize = 9.sp, lineHeight = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Only the amal's name: points / targets are worked out on the server and not shown here.
+                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(FOOT_H).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
@@ -547,7 +560,7 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                     val col = grid.columns[i]
                     val month = col.fullLabel.split(' ').getOrNull(1)
                     val prevMonth = grid.columns.getOrNull(i - 1)?.fullLabel?.split(' ')?.getOrNull(1)
-                    DayColumn(col, if (month != prevMonth) month else null, grid.rows.map { it.cells.getOrNull(i) }, grid.takbirMissed(i)) { onDay(col.key) }
+                    DayColumn(col, if (month != prevMonth) month else null, grid.rows.map { it.cells.getOrNull(i) }, grid.rows.map { it.isTakbir() }, grid.takbirMissed(i)) { onDay(col.key) }
                 }
                 item(key = "total") {
                     Column(Modifier.width(52.dp)) {
@@ -573,11 +586,22 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
     }
 }
 
+/** Light diagonal lines on a cell whose amal is not due that day (Friday-only amals on other days). */
+private fun Modifier.offDayHatch(color: androidx.compose.ui.graphics.Color) = drawBehind {
+    val step = 7.dp.toPx()
+    val stroke = 0.8.dp.toPx()
+    var x = -size.height
+    while (x < size.width) {
+        drawLine(color.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), stroke)
+        x += step
+    }
+}
+
 /** A 3 dp accent bar on the left edge of a row label. */
 private fun Modifier.drawLeftBar(color: androidx.compose.ui.graphics.Color) = drawBehind { drawRect(color, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
 
 @Composable
-private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridCell?>, takbirMissed: Boolean, onClick: () -> Unit) {
+private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridCell?>, takbirRows: List<Boolean>, takbirMissed: Boolean, onClick: () -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val headBg = when {
         // Takbir-e-ula missed that day: the date header is tinted red so it stands out at a glance.
@@ -597,10 +621,15 @@ private fun DayColumn(col: AmalGridColumn, month: String?, cells: List<AmalGridC
             Text(col.dayNumber, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (takbirMissed) AmalDanger else if (col.isToday) AmalGold else MaterialTheme.colorScheme.onSurface)
             Text(col.weekday, fontSize = 9.sp, lineHeight = 11.sp, color = if (takbirMissed) AmalDanger else if (col.isFriday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        cells.forEach { cell ->
+        val hatch = MaterialTheme.colorScheme.outlineVariant
+        cells.forEachIndexed { r, cell ->
             val state = cell?.state ?: AmalCellState.OFF_DAY
+            // A missed takbir-e-ula gets a darker red than other misses, so it stands out.
+            val bg = if (state == AmalCellState.MISSED && takbirRows.getOrElse(r) { false }) AmalDanger.copy(alpha = 0.38f) else cellBackground(state)
             Box(
-                Modifier.fillMaxWidth().height(ROW_H).background(cellBackground(state)).border(0.25.dp, line).clickable(onClick = onClick),
+                Modifier.fillMaxWidth().height(ROW_H).background(bg)
+                    .then(if (state == AmalCellState.OFF_DAY) Modifier.offDayHatch(hatch) else Modifier)
+                    .border(0.25.dp, line).clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) { CellMark(cell) }
         }

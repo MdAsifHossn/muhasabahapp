@@ -108,6 +108,8 @@ data class DailyFormItem(
     val genderScope: String = "ALL",
     val dayLabel: String? = null,
     val initial: JsonElement? = null,
+    /** দ্বীনি বই পাঠ only (website sends it once it supports book names): the books read that day. */
+    val books: List<String>? = null,
 )
 
 @Serializable
@@ -136,7 +138,15 @@ data class AmalnamaDay(
     val notices: List<String>,
     /** Set for one of the member's own earlier days (the website allows the last 7): "2026-12-10". */
     val dateKey: String? = null,
+    /** The member's own book list, for the দ্বীনি বই পাঠ picker. */
+    val bookOptions: List<String> = emptyList(),
 )
+
+/** Key in the form's value map that holds the picked book names of a PAGES amal. */
+fun booksKey(itemId: String) = "books:" + itemId
+
+/** Same book whatever the spaces or letter case (website: bookKey). */
+fun bookKey(title: String) = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim().lowercase()
 
 fun parseAmalnama(flight: Flight, day: String, dateKey: String? = null): AmalnamaDay {
     val props = flight.firstProps("DailyForm")
@@ -158,6 +168,7 @@ fun parseAmalnama(flight: Flight, day: String, dateKey: String? = null): Amalnam
         emptyMessage = null,
         notices = info,
         dateKey = props.str("dateKey") ?: dateKey,
+        bookOptions = (props["bookOptions"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
     )
 }
 
@@ -197,6 +208,11 @@ suspend fun SiteBridge.saveAmalnama(day: String, intent: String, note: String, i
                 else -> v.toString()
             }
             f.add("item_${item.id}", text)
+            // দ্বীনি বই পাঠ: the picked books, one per line (only when the website knows about books).
+            if (item.inputType == "PAGES" && item.books != null) {
+                @Suppress("UNCHECKED_CAST")
+                f.add("books_${item.id}", (values[booksKey(item.id)] as? List<String> ?: item.books).joinToString("\n"))
+            }
         }
     }
     action("saveDailyAmalnama", "/dashboard/amalnama", f)

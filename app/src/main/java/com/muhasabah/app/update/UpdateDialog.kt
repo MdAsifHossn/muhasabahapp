@@ -31,26 +31,34 @@ import com.muhasabah.app.ui.common.app
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Checks for a newer APK once in a while (on app start) and offers it. */
+/**
+ * On every start (and when the app comes back to the screen) looks for a newer version. When there is one, the
+ * app cannot be used until it is updated: a dialog with no "পরে" — many people never found how to update.
+ */
 @Composable
 fun UpdateCheck() {
     val context = LocalContext.current
     val http = app().http
     var release by remember { mutableStateOf<AppUpdater.Release?>(null) }
-    LaunchedEffect(Unit) {
-        // Every start: the banner on home needs to know about a newer version even after "পরে".
-        val latest = runCatching { AppUpdater.check(context, http, force = true) }.getOrNull()
-        // Android 12+ with the install permission: the update installs itself when the app is closed, no dialog.
-        if (latest != null && AutoUpdate.silentPossible(context)) { AutoUpdate.runSoon(context, delaySeconds = 5); return@LaunchedEffect }
-        AppUpdater.available = latest
-        release = latest?.takeIf { AppUpdater.shouldPrompt(context, it) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) resumed++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    release?.let { r -> UpdateDialog(r, onDismiss = { if (!r.required) { AppUpdater.skip(context, r); release = null } }) }
+    LaunchedEffect(resumed) {
+        if (release != null) return@LaunchedEffect
+        val latest = runCatching { AppUpdater.check(context, http, force = true) }.getOrNull() ?: return@LaunchedEffect
+        AppUpdater.available = latest
+        release = latest
+    }
+    release?.let { r -> UpdateDialog(r, forced = true, onDismiss = {}) }
 }
 
 /** "নতুন আপডেট" dialog: download with progress, then Android's installer. */
 @Composable
-fun UpdateDialog(release: AppUpdater.Release, onDismiss: () -> Unit) {
+fun UpdateDialog(release: AppUpdater.Release, forced: Boolean = release.required, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val http = app().http
     val scope = rememberCoroutineScope()
@@ -59,7 +67,9 @@ fun UpdateDialog(release: AppUpdater.Release, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     fun installNow(f: File) {
-        if (AppUpdater.canInstall(context)) AppUpdater.install(context, f)
+        // Android 12+ with the permission: installs at once with no extra prompt (the app restarts on the new version).
+        if (AutoUpdate.silentPossible(context)) runCatching { AutoUpdate.install(context, f) }.onFailure { AppUpdater.install(context, f) }
+        else if (AppUpdater.canInstall(context)) AppUpdater.install(context, f)
         else {
             error = "ফোনের সেটিংসে \"এই উৎস থেকে অনুমতি দিন\" চালু করে ফিরে এসে আবার \"ইনস্টল করুন\" চাপুন।"
             AppUpdater.openInstallPermission(context)
@@ -67,15 +77,17 @@ fun UpdateDialog(release: AppUpdater.Release, onDismiss: () -> Unit) {
     }
 
     AlertDialog(
-        onDismissRequest = { if (progress == null && !release.required) onDismiss() },
+        onDismissRequest = { if (progress == null && !forced) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = !forced, dismissOnClickOutside = !forced),
         icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
-        title = { Text("নতুন আপডেট এসেছে") },
+        title = { Text(if (forced) "আপডেট করা দরকার" else "নতুন আপডেট এসেছে") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "সংস্করণ ${release.versionName.ifBlank { release.versionCode.toString() }} (এখন আছে ${AppUpdater.currentName})",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (forced) Text("নতুন সংস্করণ ইনস্টল না করা পর্যন্ত অ্যাপ ব্যবহার করা যাবে না। নিচের বোতামে চাপ দিন — এক মিনিটেই হয়ে যাবে।", style = MaterialTheme.typography.bodyMedium)
                 if (release.notes.isNotBlank()) Text(release.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 progress?.let { p ->
                     LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), drawStopIndicator = {})
@@ -106,7 +118,7 @@ fun UpdateDialog(release: AppUpdater.Release, onDismiss: () -> Unit) {
             ) { Text(if (file != null) "ইনস্টল করুন" else "আপডেট করুন") }
         },
         dismissButton = {
-            if (!release.required && progress == null) TextButton(onClick = onDismiss) { Text("পরে") }
+            if (!forced && progress == null) TextButton(onClick = onDismiss) { Text("পরে") }
         },
     )
 }
