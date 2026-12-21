@@ -107,9 +107,12 @@ object AmalSheetPdf {
         s.trim().map { ch -> if (ch in '০'..'৯') '0' + (ch - '০') else ch }.joinToString("").toIntOrNull()
 
     /** Zikr counted against a target ("লক্ষ্য ৭০০ বার"): reaching it prints a ✓ instead of the number. */
+    private const val ZIKR_TARGET = 700
+
     private fun zikrTarget(row: com.muhasabah.app.data.site.AmalGridRow): Int? =
         if ("যিকির" !in row.title && "জিকির" !in row.title) null
-        else Regex("লক্ষ্য\\s*([০-৯0-9]+)").find(row.note)?.groupValues?.get(1)?.let(::number)
+        // The khata no longer shows "লক্ষ্য …"; then the catalog's target (৭০০ বার) is used.
+        else Regex("লক্ষ্য\\s*([০-৯0-9]+)").find(row.note)?.groupValues?.get(1)?.let(::number) ?: ZIKR_TARGET
 
     /** দ্বীনি বই পাঠ comes right after the Quran rows (তিলাওয়াত, তরজমা পাঠ). */
     private fun ordered(rows: List<com.muhasabah.app.data.site.AmalGridRow>): List<com.muhasabah.app.data.site.AmalGridRow> {
@@ -201,8 +204,13 @@ object AmalSheetPdf {
             box.color = color; c.drawRect(x, y, x + w, y + h, box); c.drawRect(x, y, x + w, y + h, line)
         }
         fun centered(s: String, x: Float, y: Float, w: Float, h: Float, p: TextPaint) {
-            val fit = TextUtils.ellipsize(s, p, w - 2f, TextUtils.TruncateAt.END).toString()
+            // Too wide for a narrow day box (30-day sheet, "১২০", "৭০০"): shrink the text to fit instead of dropping it.
+            val size = p.textSize
+            val need = p.measureText(s)
+            if (need > w - 2f) p.textSize = (size * (w - 2f) / need).coerceAtLeast(4f)
+            val fit = TextUtils.ellipsize(s, p, w - 1f, TextUtils.TruncateAt.END).toString()
             c.drawText(fit, x + (w - p.measureText(fit)) / 2, y + h / 2 + p.textSize * 0.36f, p)
+            p.textSize = size
         }
 
         // Head row
