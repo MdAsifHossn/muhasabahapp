@@ -218,6 +218,8 @@ data class AmalGridRow(
     val cells: List<AmalGridCell>,
     val missedCount: Int,
     val anyDone: Boolean,
+    /** What is counted (মিনিট, পৃষ্ঠা, আয়াত, বার); null for a plain tick. */
+    val unit: String? = null,
 )
 
 data class AmalSummaryStat(val label: String, val value: String, val note: String?)
@@ -307,6 +309,7 @@ fun parseAmalGrid(flight: Flight): AmalGrid {
         AmalGridRow(
             id = tr.key.orEmpty(),
             title = headLeaves.firstOrNull().orEmpty(),
+            unit = head.attr("data-unit")?.trim()?.takeIf(String::isNotEmpty),
             note = headLeaves.drop(1).joinToString(" ").replace(" • ", " • ").replace(Regex("\\s+"), " ").trim(),
             cells = dayCells.map { td ->
                 val leaves = td.leaves()

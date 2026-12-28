@@ -178,6 +178,9 @@ fun parseAmalnama(flight: Flight, day: String, dateKey: String? = null): Amalnam
  */
 val DailyFormItem.tickOrCount: Boolean get() = inputType == "COUNT" && targetValue == 1.0
 
+/** শুক্রবারের সূরা কাহাফ: "পুরো সূরা পড়েছি" in one tap (all 110 ayats), or the number of ayats read. */
+val DailyFormItem.wholeOrAyat: Boolean get() = inputType == "AYAT" && targetValue == 110.0
+
 /** Same rule as the website's calculateAmalItemScore. */
 fun amalScore(item: DailyFormItem, value: Any?): Double = when (item.inputType) {
     "BOOLEAN" -> if (value == true) item.points else 0.0

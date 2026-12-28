@@ -25,6 +25,8 @@ android {
         // Where the app looks for updates (the latest GitHub release); -PupdateBase=… only for local tests.
         val updateBase = (findProperty("updateBase") as String?) ?: "https://github.com/MdAsifHossn/muhasabahapp/releases/latest/download/"
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
+        buildConfigField("String", "SITE", "\"https://amalnama.vercel.app\"")
+        buildConfigField("String", "SITE_HOST", "\"amalnama.vercel.app\"")
     }
 
     // Release signing: your own key from ../keystore.properties (git-ignored; storeFile, storePassword,
@@ -49,6 +51,16 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // "আমলনামা টেস্ট": a second app beside the real one, talking to a website running on this PC
+        // (adb reverse tcp:3100 tcp:3100). Never released; no Firebase, no self-update.
+        create("localtest") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".test"
+            buildConfigField("String", "SITE", "\"http://localhost:3100\"")
+            buildConfigField("String", "SITE_HOST", "\"localhost\"")
+            buildConfigField("String", "UPDATE_BASE", "\"http://localhost:3100/no-updates/\"")
+        }
     }
 
     buildFeatures {
@@ -67,6 +79,9 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
+
+// The test app's id is not in google-services.json.
+tasks.matching { it.name == "processLocaltestGoogleServices" }.configureEach { enabled = false }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

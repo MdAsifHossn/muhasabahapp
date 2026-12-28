@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muhasabah.app.data.SessionUser
-import com.muhasabah.app.data.site.meSetHideAmalnama
+import com.muhasabah.app.data.site.meSetAmalPrivacy
 import kotlinx.coroutines.launch
 import com.muhasabah.app.ui.theme.heroBrush
 import com.muhasabah.app.ui.theme.palette
@@ -82,7 +83,8 @@ fun AccountMenuSheet(user: SessionUser, staff: Boolean, admin: Boolean = false, 
             MenuRow(Icons.Rounded.Dashboard, "ড্যাশবোর্ড", "আজকের আমলনামা, নোটিশ ও পরিসংখ্যান") { onOpen("/dashboard") }
             if (staff || admin) MenuRow(Icons.Rounded.AdminPanelSettings, if (staff) "উস্তাদ প্যানেল" else "অ্যাডমিন প্যানেল", "সবার আজকের অবস্থা, খাতা ও রিভিউ") { onOpen("/dashboard/ustad") }
             MenuRow(Icons.Rounded.ManageAccounts, "প্রোফাইল ও নিরাপত্তা", "নাম, ইমেইল ও পাসওয়ার্ড") { onOpen("/dashboard/profile") }
-            PrivacyRow()
+            // Ustadhji's own Amalnama is always private.
+            if (!staff) PrivacyRows()
             MenuRow(Icons.Rounded.Palette, "থিম ও চেহারা", "লাইট, ডার্ক ও ৪২টি রঙের থিম") { onOpen("/dashboard/settings") }
             MenuRow(Icons.Rounded.NotificationsActive, "রিমাইন্ডার", "নামাজ ও নিষিদ্ধ সময়ের নোটিফিকেশন") { onOpen("/dashboard/prayer") }
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -100,55 +102,82 @@ fun AccountMenuSheet(user: SessionUser, staff: Boolean, admin: Boolean = false, 
     }
 }
 
-/** "আমার আমলনামা গোপন রাখুন" right in the menu: reads the current value from the profile page, flips it with setHideAmalnama. */
+/**
+ * The member's two privacy switches right in the menu: hidden from everyone except Ustadhji, and hidden from Ustadhji.
+ * The current values are read from the profile page; the last known ones show meanwhile.
+ */
 @Composable
-internal fun PrivacyRow() {
+internal fun PrivacyRows() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val site = app().site
     val prefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-    var hidden by remember { mutableStateOf(prefs.getBoolean("hideAmalnama", false)) }
+    var others by remember { mutableStateOf(prefs.getBoolean("hideFromOthers", false)) }
+    var ustadh by remember { mutableStateOf(prefs.getBoolean("hideFromUstadh", false)) }
     var busy by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    var unknown by remember { mutableStateOf(false) }
+    val unknownNote = "ইন্টারনেট পাওয়া যাচ্ছে না — পরে আবার খুলে দেখুন"
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun keep() = prefs.edit().putBoolean("hideFromOthers", others).putBoolean("hideFromUstadh", ustadh).apply()
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        runCatching { com.muhasabah.app.data.site.parseMeProfile(site.page(com.muhasabah.app.data.site.ME_PROFILE_PATH)).hideAmalnama }
-            .onSuccess { hidden = it; prefs.edit().putBoolean("hideAmalnama", it).apply() }
-        busy = false
+        runCatching { com.muhasabah.app.data.site.parseMeProfile(site.page(com.muhasabah.app.data.site.ME_PROFILE_PATH)) }
+            .onSuccess { p ->
+                p.hideFromOthers?.let { others = it }
+                p.hideFromUstadh?.let { ustadh = it }
+                keep()
+                busy = false
+            }
+            // The real values are not known: leave the switches off-limits instead of showing a wrong state as fact.
+            .onFailure { unknown = true }
     }
-    fun toggle(next: Boolean) {
+    fun set(which: String, next: Boolean) {
         if (busy) return
-        busy = true; error = null
-        val before = hidden
-        hidden = next
+        busy = true; failed = null
+        fun show(v: Boolean) { if (which == "others") others = v else ustadh = v }
+        show(next)
         scope.launch {
             try {
-                site.meSetHideAmalnama(next)
-                prefs.edit().putBoolean("hideAmalnama", next).apply()
+                site.meSetAmalPrivacy(which, next)
+                keep()
             } catch (e: Exception) {
-                hidden = before
-                error = "পরিবর্তন করা যায়নি, আবার চেষ্টা করুন।"
+                show(!next)
+                failed = which
             } finally { busy = false }
         }
     }
+    PrivacyRow(
+        Icons.Rounded.VisibilityOff, "সবার কাছে গোপন",
+        if (unknown) unknownNote else if (others) "চালু — উস্তাদজি ছাড়া আর কেউ দেখবেন না" else "বন্ধ — অন্য সদস্যরা আপনার আমলনামা দেখতে পারেন",
+        others, busy, failed == "others",
+    ) { set("others", it) }
+    PrivacyRow(
+        Icons.Rounded.Shield, "উস্তাদজির কাছে গোপন",
+        if (unknown) unknownNote else if (ustadh) "চালু — উস্তাদজি আপনার আমলনামা দেখবেন না" else "বন্ধ — উস্তাদজি দেখে পরামর্শ দিতে পারবেন",
+        ustadh, busy, failed == "ustadh",
+    ) { set("ustadh", it) }
+}
+
+@Composable
+private fun PrivacyRow(icon: ImageVector, title: String, note: String, on: Boolean, busy: Boolean, failed: Boolean, onChange: (Boolean) -> Unit) {
     val tint = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = !busy) { toggle(!hidden) }.padding(horizontal = 20.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clickable(enabled = !busy) { onChange(!on) }.padding(horizontal = 20.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Shield, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text("আমলনামা গোপন রাখুন", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                error ?: if (hidden) "চালু — উস্তাদ/অ্যাডমিন আপনার আমলনামা দেখবেন না" else "বন্ধ — উস্তাদ/অ্যাডমিন দেখে পরামর্শ দিতে পারবেন",
+                if (failed) "পরিবর্তন করা যায়নি, আবার চেষ্টা করুন।" else note,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
         }
-        androidx.compose.material3.Switch(checked = hidden, onCheckedChange = { toggle(it) }, enabled = !busy)
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange, enabled = !busy)
     }
 }
 

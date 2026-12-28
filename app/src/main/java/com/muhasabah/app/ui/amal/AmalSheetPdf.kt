@@ -92,9 +92,38 @@ object AmalSheetPdf {
         return file
     }
 
+    /**
+     * ফাঁকা ছক: seven days from Friday with nothing filled in — name, father's name, dates, amals and books are all
+     * written by pen. Nothing personal is printed on it.
+     */
+    fun buildBlank(context: Context, grid: AmalGrid, relationLabel: String, image: Boolean): File {
+        val logo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.app_logo) }.getOrNull()
+        val friday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY))
+        fun paint(c: Canvas) = draw(c, grid, friday, 7, logo, relationLabel to "", blank = true)
+        val file = File(File(context.cacheDir, "print").apply { mkdirs() }, "ফাঁকা আমলনামা - ৭ দিন" + if (image) ".png" else ".pdf")
+        if (image) {
+            val scale = 3
+            val bmp = android.graphics.Bitmap.createBitmap(W * scale, H * scale, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawColor(android.graphics.Color.WHITE)
+            c.scale(scale.toFloat(), scale.toFloat())
+            paint(c)
+            FileOutputStream(file).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            bmp.recycle()
+        } else {
+            val doc = PdfDocument()
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, 1).create())
+            paint(page.canvas)
+            doc.finishPage(page)
+            FileOutputStream(file).use { doc.writeTo(it) }
+            doc.close()
+        }
+        return file
+    }
+
     /** The unit of a counted amal (মিনিট, পৃষ্ঠা, আয়াত, বার), from its cells or its "লক্ষ্য ৩০ মিনিট" note. */
     private fun unitOf(row: com.muhasabah.app.data.site.AmalGridRow): String? =
-        row.cells.firstNotNullOfOrNull { it.unit?.trim()?.takeIf(String::isNotEmpty) }
+        row.unit ?: row.cells.firstNotNullOfOrNull { it.unit?.trim()?.takeIf(String::isNotEmpty) }
             ?: Regex("লক্ষ্য\\s*\\S+\\s+(.+)").find(row.note)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty)
 
     private fun fileName(grid: AmalGrid, start: LocalDate, days: Int): String {
@@ -125,7 +154,7 @@ object AmalSheetPdf {
     }
 
     /** [books]: names of the books read in these days, listed beside the ustad's box (only as many as fit). */
-    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?, relation: Pair<String, String>, givenBooks: List<String> = emptyList()) {
+    private fun draw(c: Canvas, grid: AmalGrid, start: LocalDate, days: Int, logo: android.graphics.Bitmap?, relation: Pair<String, String>, givenBooks: List<String> = emptyList(), blank: Boolean = false) {
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textSize = 9f }
         val bold = TextPaint(text).apply { typeface = Typeface.DEFAULT_BOLD }
         val line = Paint().apply { color = LINE; style = Paint.Style.STROKE; strokeWidth = 0.6f }
@@ -133,7 +162,7 @@ object AmalSheetPdf {
         val end = start.plusDays(days - 1L)
         val dates = (0 until days).map { start.plusDays(it.toLong()) }
         // Books read on these days (from the khata) unless the caller gave a list.
-        val books = givenBooks.ifEmpty {
+        val books = if (blank) emptyList() else givenBooks.ifEmpty {
             val index = grid.columns.withIndex().associate { (i, col) -> col.key to i }
             grid.booksOn(dates.mapNotNull { index[it.toString()] })
         }
@@ -154,13 +183,26 @@ object AmalSheetPdf {
         text.color = MUTED; text.textSize = 8f
         val tagline = "প্রতিদিনের আমলের হিসাব"
         c.drawText(tagline, tx, M + 24f, text)
+        /** A label and the line to write on after it. */
+        fun penLine(label: String, x: Float, y: Float, until: Float) {
+            bold.color = INK; bold.textSize = 10f
+            c.drawText(label, x, y, bold)
+            c.drawLine(x + bold.measureText(label) + 5f, y + 2f, until, y + 2f, line)
+        }
+        if (blank) {
+            val mid = W - M - 128f
+            penLine("তারিখ:", mid - 156f, M + 18f, mid - 6f)
+            penLine("থেকে", mid, M + 18f, W - M)
+            penLine("নাম:", M, M + 50f, W / 2f - 8f)
+            penLine(relation.first + ":", W / 2f + 4f, M + 50f, W - M)
+        }
         val leftEnd = maxOf(tx + bold.measureText("আমলনামা"), tx + text.measureText(tagline))
         val period = "${dateLabel(start)} — ${dateLabel(end)}"
         bold.color = INK; bold.textSize = 10f
         var rightStart = W - M - bold.measureText(period)
-        c.drawText(period, rightStart, M + 12f, bold)
+        if (!blank) c.drawText(period, rightStart, M + 12f, bold)
         // The real streak today (not only these printed days): no frame, just the count.
-        grid.streak?.let { st ->
+        if (!blank) grid.streak?.let { st ->
             val name = com.muhasabah.app.ui.common.shortStreakName(st.label.ifBlank { "তাকবীরে উলা" })
             val s = "$name: টানা ${bn(st.current)} দিন  •  সর্বোচ্চ ${bn(st.best)} দিন"
             bold.textSize = 9f
@@ -181,12 +223,14 @@ object AmalSheetPdf {
                 c.drawText(TextUtils.ellipsize(value, text, midEnd - vx, TextUtils.TruncateAt.END).toString(), vx, y, text)
             }
         }
-        field("নাম:", grid.memberName, M + 12f)
-        field(relation.first + ":", relation.second, M + 24f)
+        if (!blank) {
+            field("নাম:", grid.memberName, M + 12f)
+            field(relation.first + ":", relation.second, M + 24f)
+        }
 
         // ── Table: ক্র. | আমল | one narrow column per day (no total column, no day-total row) ──
-        val top = M + 34f
-        val noteH = 36f
+        val top = M + if (blank) 62f else 34f
+        val noteH = if (blank) 62f else 36f
         val serialW = 22f
         val headH = 28f
         val rows = ordered(grid.rows)
@@ -194,7 +238,7 @@ object AmalSheetPdf {
         val rowH = if (rows.isEmpty()) 20f else ((bottomLimit - top - headH) / rows.size).coerceIn(11f, 26f)
         val fontRow = (rowH * 0.6f).coerceIn(7f, 12.5f)
         // Counted amals show their unit: "কুরআন তিলাওয়াত (মিনিট)", "দ্বীনি বই পাঠ (পৃষ্ঠা)".
-        val labels = rows.map { row -> unitOf(row)?.takeIf { zikrTarget(row) == null }?.let { "${row.title} ($it)" } ?: row.title }
+        val labels = rows.map { row -> unitOf(row)?.takeIf { blank || zikrTarget(row) == null }?.let { "${row.title} ($it)" } ?: row.title }
         val dayW = if (days <= 7) 30f else if (days <= 14) 21f else 12.5f
         val nameW = W - 2 * M - serialW - dayW * days
         val tableW = serialW + nameW + dayW * days
@@ -224,14 +268,14 @@ object AmalSheetPdf {
         dates.forEachIndexed { i, d ->
             val x = x0 + serialW + nameW + i * dayW
             val friday = d.dayOfWeek == DayOfWeek.FRIDAY
-            val missed = colIndex[d.toString()]?.let { grid.takbirMissed(it) } == true
+            val missed = !blank && colIndex[d.toString()]?.let { grid.takbirMissed(it) } == true
             cell(x, top, dayW, headH, if (missed) TAKBIR_MISSED else if (friday) FRIDAY else BRAND_SOFT)
             bold.color = if (missed) TAKBIR_MISSED_INK else INK
             bold.textSize = if (days > 14) 6.5f else if (days > 7) 8f else 9f
             centered(WEEKDAYS[d.dayOfWeek].orEmpty(), x, top + 2f, dayW, headH * 0.5f, bold)
             text.color = if (missed) TAKBIR_MISSED_INK else MUTED; text.textSize = if (days > 14) 5.2f else if (days > 7) 6.5f else 7f
             // Just the date: the month is already in the header.
-            centered(bn(d.dayOfMonth), x, top + headH * 0.48f, dayW, headH * 0.5f, text)
+            if (!blank) centered(bn(d.dayOfMonth), x, top + headH * 0.48f, dayW, headH * 0.5f, text)
         }
 
         // Amal rows. ✓ bold and large; ✗ cells get a light red background.
@@ -265,13 +309,19 @@ object AmalSheetPdf {
                 .setLineSpacing(0f, 0.92f).setIncludePad(false).build()
             c.save(); c.translate(x0 + serialW + 5f, y + (rowH - layout.height) / 2); layout.draw(c); c.restore()
             val target = zikrTarget(row)
+            val fridayOnly = grid.fridayOnly(row)
             dates.forEachIndexed { i, d ->
                 val x = x0 + serialW + nameW + i * dayW
-                val cellData = colIndex[d.toString()]?.let { row.cells.getOrNull(it) }
+                val cellData = if (blank) null else colIndex[d.toString()]?.let { row.cells.getOrNull(it) }
+                // A day with no column in the khata (still to come): white, to fill in by pen.
+                if (cellData == null) {
+                    cell(x, y, dayW, rowH, if (fridayOnly && d.dayOfWeek != DayOfWeek.FRIDAY) OFF_DAY_BG else bg)
+                    return@forEachIndexed
+                }
                 val missedBg = if (row.isTakbir()) TAKBIR_MISSED_BG else MISSED_BG
-                cell(x, y, dayW, rowH, if (cellData?.state == AmalCellState.MISSED) missedBg else bg)
+                cell(x, y, dayW, rowH, if (cellData.state == AmalCellState.MISSED) missedBg else bg)
                 // Not due this day (Friday-only amals): a plain gray box.
-                if (cellData == null || cellData.state == AmalCellState.OFF_DAY) {
+                if (cellData.state == AmalCellState.OFF_DAY) {
                     cell(x, y, dayW, rowH, OFF_DAY_BG)
                     return@forEachIndexed
                 }
@@ -310,21 +360,24 @@ object AmalSheetPdf {
 
         // ── Bottom: ustad's comment + signature on one side, the books read on the other (one page only) ──
         val ny = fy + 8f
-        val split = if (books.isEmpty()) W - M else M + (W - 2 * M) * 0.55f
-        // A plain square box: no rounded corners, no writing lines inside.
-        c.drawRect(RectF(M, ny, split, ny + noteH), line)
-        bold.color = INK; bold.textSize = 9f
-        c.drawText("উস্তাদজির মন্তব্য:", M + 8f, ny + 13f, bold)
-        c.drawText("স্বাক্ষর:", split - 110f, ny + noteH - 8f, bold)
+        // No frames around them: one title on the left, the books on the right.
+        val split = M + (W - 2 * M) * 0.5f
+        bold.color = INK; bold.textSize = 10f
+        c.drawText("উস্তাদজির মন্তব্য ও স্বাক্ষর:", M, ny + 13f, bold)
+        if (books.isEmpty()) {
+            // Nothing to list: lines to write the names on.
+            penLine("দ্বীনি বই:", split + 8f, ny + 13f, W - M)
+            var ly = ny + 33f
+            while (ly <= ny + noteH) { c.drawLine(split + 8f, ly, W - M, ly, line); ly += 20f }
+        }
         if (books.isNotEmpty()) {
             val all = books.distinct()
             val bx = split + 8f
-            c.drawRect(RectF(bx, ny, W - M, ny + noteH), line)
-            c.drawText("দ্বীনি বই:", bx + 8f, ny + 13f, bold)
+            c.drawText("দ্বীনি বই:", bx, ny + 13f, bold)
             // As many names as fit in the box (two lines); the rest are left out so it stays on one page.
             text.color = INK; text.textSize = 8.5f
-            val firstX = bx + 8f + bold.measureText("দ্বীনি বই:") + 5f
-            val rooms = listOf(W - M - firstX - 6f, W - M - bx - 14f)
+            val firstX = bx + bold.measureText("দ্বীনি বই:") + 5f
+            val rooms = listOf(W - M - firstX, W - M - bx)
             val lines = mutableListOf("")
             var shown = 0
             for (b in all) {
@@ -335,7 +388,7 @@ object AmalSheetPdf {
                 else break
             }
             if (shown == 0) { lines[0] = TextUtils.ellipsize(all[0], text, rooms[0], TextUtils.TruncateAt.END).toString(); shown = 1 }
-            lines.forEachIndexed { i, l -> c.drawText(l, if (i == 0) firstX else bx + 8f, ny + 13f + 12f * i, text) }
+            lines.forEachIndexed { i, l -> c.drawText(l, if (i == 0) firstX else bx, ny + 13f + 12f * i, text) }
             if (shown < all.size) { text.color = MUTED; c.drawText("আরও " + bn(all.size - shown) + "টি", W - M - 40f, ny + noteH - 5f, text) }
         }
     }

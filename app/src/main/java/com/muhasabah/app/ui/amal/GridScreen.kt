@@ -155,7 +155,12 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var days by rememberSaveable { mutableStateOf(7) }
     val today = com.muhasabah.app.data.site.amalToday()
-    var start by rememberSaveable { mutableStateOf(today.minusDays(6).toString()) }
+    // Opens on the last Friday, so nobody has to pick a date for the weekly khata. A longer sheet goes back whole
+    // weeks from it, so this week is always on it.
+    val friday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY))
+    fun fridayStart(n: Int) = friday.minusDays(if (n <= 7) 0 else if (n <= 14) 7 else 21).toString()
+    fun untilToday(n: Int) = today.minusDays(n - 1L).toString()
+    var start by rememberSaveable { mutableStateOf(fridayStart(7)) }
     var picking by remember { mutableStateOf(false) }
     val startDate = java.time.LocalDate.parse(start)
     // Every saved day of this member (the shown window may not cover the chosen dates).
@@ -164,6 +169,8 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     val female = grid.members.firstOrNull { it.id == grid.memberId }?.gender == "FEMALE" || grid.badges.any { it == "নারী" || it == "বোন" }
     val prefs = remember { context.getSharedPreferences("print_sheet", android.content.Context.MODE_PRIVATE) }
     val who = grid.memberId ?: "self"
+    // ফাঁকা ছক: nothing filled in, everything is written by pen.
+    var blank by rememberSaveable { mutableStateOf(false) }
     var husband by rememberSaveable { mutableStateOf(prefs.getBoolean("husband_$who", female)) }
     var relName by rememberSaveable { mutableStateOf(prefs.getString("rel_$who", "").orEmpty()) }
     val relLabel = if (female && husband) "স্বামীর নাম" else "পিতার নাম"
@@ -173,8 +180,8 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
         scope.launch {
             try {
                 val source = all?.takeIf { it.rows.isNotEmpty() } ?: grid
-                prefs.edit().putBoolean("husband_$who", husband).putString("rel_$who", relName.trim()).apply()
-                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (image) AmalSheetPdf.buildImage(context, source, startDate, days, relLabel to relName.trim()) else AmalSheetPdf.build(context, source, startDate, days, relLabel to relName.trim()) }
+                if (!blank) prefs.edit().putBoolean("husband_$who", husband).putString("rel_$who", relName.trim()).apply()
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (blank) AmalSheetPdf.buildBlank(context, source, if (female) "পিতা / স্বামীর নাম" else "পিতার নাম", image) else if (image) AmalSheetPdf.buildImage(context, source, startDate, days, relLabel to relName.trim()) else AmalSheetPdf.build(context, source, startDate, days, relLabel to relName.trim()) }
                 then(file)
                 onDismiss()
             } catch (e: Exception) {
@@ -185,6 +192,19 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("আমলনামা PDF ও ছবি (A4)", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "আমার আমল সহ", true to "ফাঁকা (কলমে পূরণ)").forEachIndexed { i, (value, label) ->
+                    SegmentedButton(
+                        selected = blank == value,
+                        onClick = { blank = value },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
+                    ) { Text(label, maxLines = 1) }
+                }
+            }
+            if (blank) Text(
+                "৭ দিনের ফাঁকা ছক, শুক্রবার থেকে বৃহস্পতিবার। তারিখ, নিজের নাম, ${if (female) "পিতা বা স্বামীর" else "পিতার"} নাম, আমল ও বইয়ের নাম — সব খালি থাকবে। প্রিন্ট করে কলম দিয়ে পূরণ করে উস্তাদজিকে দেখানো যাবে।",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) else {
             if (female) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !husband, onClick = { husband = false }, label = { Text("পিতার নাম") })
                 FilterChip(selected = husband, onClick = { husband = true }, label = { Text("স্বামীর নাম") })
@@ -202,8 +222,11 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                 listOf(7, 14, 30).forEachIndexed { i, n ->
                     SegmentedButton(
                         selected = days == n,
-                        // Keep a window that ends today when the length changes.
-                        onClick = { if (start == today.minusDays(days - 1L).toString()) start = today.minusDays(n - 1L).toString(); days = n },
+                        // Keep "from Friday" / "until today" when the length changes; a hand-picked date stays.
+                        onClick = {
+                            if (start == fridayStart(days)) start = fridayStart(n) else if (start == untilToday(days)) start = untilToday(n)
+                            days = n
+                        },
                         shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 3),
                     ) { Text("${bn(n)} দিন") }
                 }
@@ -215,16 +238,16 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                 Text("${AmalSheetPdf.dateLabel(startDate)} — ${AmalSheetPdf.dateLabel(startDate.plusDays(days - 1L))}")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val friday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY))
-                FilterChip(selected = start == friday.toString(), onClick = { start = friday.toString() }, label = { Text("শুক্রবার থেকে") })
-                FilterChip(selected = start == today.minusDays(days - 1L).toString(), onClick = { start = today.minusDays(days - 1L).toString() }, label = { Text("আজ পর্যন্ত") })
+                FilterChip(selected = start == fridayStart(days), onClick = { start = fridayStart(days) }, label = { Text("শুক্রবার থেকে") })
+                FilterChip(selected = start == untilToday(days), onClick = { start = untilToday(days) }, label = { Text("আজ পর্যন্ত") })
                 FilterChip(selected = start == today.toString(), onClick = { start = today.toString() }, label = { Text("আজ থেকে (খালি ছক)") })
             }
             Text(
                 "যে দিনগুলোর আমল লেখা আছে সেগুলোতে ✓/✗ বসবে; বাকি ঘর খালি থাকবে — প্রিন্ট করে হাতে পূরণ করা যাবে। সাদা-কালো, প্রিন্টে কালি কম লাগে। উপরে তাকবীরে উলার আসল টানা দিন থাকবে।",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = { make { AmalPrint.print(context, it, "আমলনামা ${grid.memberName}", landscape = false) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            }
+            Button(onClick = { make { AmalPrint.print(context, it, if (blank) "ফাঁকা আমলনামা" else "আমলনামা ${grid.memberName}", landscape = false) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Print, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("প্রিন্ট বা PDF সেভ")
@@ -325,6 +348,9 @@ private fun AmalGrid.rowKind(row: AmalGridRow): RowKind {
     if (active.isNotEmpty() && active.all { columns.getOrNull(it)?.isFriday == true }) return RowKind.FRIDAY
     return if (active.size * 2 < columns.size) RowKind.DATED else RowKind.DAILY
 }
+
+/** Friday-only amal: on the blank sheet its other days are gray. */
+internal fun AmalGrid.fridayOnly(row: AmalGridRow): Boolean = rowKind(row) == RowKind.FRIDAY
 
 /** Takbir-e-ula / awwal-waqt rows (one per waqt) get their own tint in the table. */
 internal fun AmalGridRow.isTakbir() = "তাকবীর" in title || "উলা" in title || "আউয়াল" in title

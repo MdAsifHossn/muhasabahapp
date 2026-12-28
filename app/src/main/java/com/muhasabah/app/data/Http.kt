@@ -15,8 +15,9 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 
-const val SITE = "https://amalnama.vercel.app"
-const val SITE_HOST = "amalnama.vercel.app"
+/** https://amalnama.vercel.app — only the "localtest" build type points elsewhere. */
+const val SITE = com.muhasabah.app.BuildConfig.SITE
+const val SITE_HOST = com.muhasabah.app.BuildConfig.SITE_HOST
 
 /**
  * Shares cookies with the WebView, so logging in natively also logs in the website screens
@@ -50,14 +51,27 @@ class WebViewCookieJar : CookieJar {
     }
 }
 
-/** When the network is down, answer GET requests from the disk cache (offline reading). */
+/**
+ * A GET that fails is tried once more: on mobile data a connection often drops for a moment (changing towers, Wi-Fi ↔ data).
+ * Not after a long wait, and never for saves (POST), which could run twice.
+ * When the network is really down, GET requests are answered from the disk cache (offline reading).
+ */
 private class OfflineCacheInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        val started = System.nanoTime()
         return try {
             chain.proceed(request)
-        } catch (e: IOException) {
-            if (request.method != "GET") throw e
+        } catch (first: IOException) {
+            if (request.method != "GET" || chain.call().isCanceled()) throw first
+            val e = if (TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - started) >= 12) first else try {
+                Thread.sleep(700)
+                return chain.proceed(request)
+            } catch (again: IOException) {
+                again
+            } catch (stop: InterruptedException) {
+                throw java.io.InterruptedIOException("cancelled")
+            }
             val cached = chain.proceed(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build())
             if (cached.code == 504) {
                 cached.close()
@@ -87,6 +101,8 @@ private class FallbackDns(bootstrap: OkHttpClient) : okhttp3.Dns {
     private val known = java.util.concurrent.ConcurrentHashMap<String, List<java.net.InetAddress>>()
 
     override fun lookup(hostname: String): List<java.net.InetAddress> {
+        // Only the test build asks for this PC (a site address that is local otherwise means a broken operator DNS).
+        if (hostname == "localhost") return okhttp3.Dns.SYSTEM.lookup(hostname)
         val system = runCatching { okhttp3.Dns.SYSTEM.lookup(hostname) }.getOrNull()
             ?.filterNot { it.isAnyLocalAddress || it.isLoopbackAddress || it.isSiteLocalAddress }
         if (!system.isNullOrEmpty()) return system.also { known[hostname] = it }

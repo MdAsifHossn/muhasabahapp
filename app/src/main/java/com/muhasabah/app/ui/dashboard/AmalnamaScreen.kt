@@ -70,6 +70,7 @@ import com.muhasabah.app.data.site.DailyFormItem
 import com.muhasabah.app.data.site.amalScore
 import com.muhasabah.app.data.site.initialValue
 import com.muhasabah.app.data.site.tickOrCount
+import com.muhasabah.app.data.site.wholeOrAyat
 import com.muhasabah.app.data.site.parseAmalnama
 import com.muhasabah.app.data.site.saveAmalnama
 import com.muhasabah.app.data.site.setPeriodDay
@@ -430,17 +431,20 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         },
                         enabled = !readOnly,
                         singleLine = true,
-                        placeholder = { Text("সংখ্যা লিখুন") },
+                        placeholder = { Text(if (item.wholeOrAyat) "কত আয়াত" else "সংখ্যা লিখুন", maxLines = 1) },
                         suffix = item.unit?.takeIf { it.isNotBlank() }?.let { u -> { Text(u, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f),
                     )
-                    if (item.tickOrCount) {
+                    if (item.tickOrCount || item.wholeOrAyat) {
                         Spacer(Modifier.width(10.dp))
+                        // সূরা কাহাফ: the tick means the whole surah, saved as all its ayats.
+                        val whole = target?.takeIf { item.wholeOrAyat }
+                        val ticked = if (whole != null) n >= whole else ticked
                         val colors = if (ticked) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color) else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = color)
                         Button(
-                            onClick = { text = ""; onChange(if (ticked) 0.0 else true) },
+                            onClick = { text = if (whole == null || ticked) "" else trim(whole); onChange(if (ticked) 0.0 else whole ?: true) },
                             enabled = !readOnly,
                             colors = colors,
                             border = if (ticked) null else androidx.compose.foundation.BorderStroke(1.dp, color),
@@ -449,7 +453,7 @@ private fun ItemRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
                         ) {
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (ticked) "টিক দেওয়া" else "শুধু টিক", maxLines = 1)
+                            Text(if (whole != null) (if (ticked) "পুরোটা পড়া হয়েছে" else "পুরোটা পড়েছি") else if (ticked) "টিক দেওয়া" else "শুধু টিক", maxLines = 1)
                         }
                     } else if (target != null && target > 0) {
                         Spacer(Modifier.width(10.dp))

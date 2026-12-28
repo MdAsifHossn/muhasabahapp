@@ -126,6 +126,8 @@ private val siteLinks: List<SiteLink> by lazy {
     dashboardLinks + amalLinks + socialLinks + meLinks + pagesLinks + staffLinks + quranLinks + coreLinks
 }
 
+/** Saved with each page: the exact route it was opened with. */
+private const val OPENED = "opened_route"
 private const val TAB_SLIDE_MS = 320
 private const val PAGE_MS = 300
 
@@ -143,7 +145,12 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
             override fun open(route: String) {
                 if (route.startsWith("tab:")) return tab(route.removePrefix("tab:"))
                 try {
-                    nav.navigate(route) { launchSingleTop = true }
+                    // Tapping the same page twice must not stack it, but the same screen for another member / day / kitab is a
+                    // new page: with launchSingleTop it kept showing the old one (e.g. a notification for member B over A).
+                    val top = nav.currentBackStackEntry
+                    val same = top?.destination?.route == route || top?.savedStateHandle?.get<String>(OPENED) == route
+                    nav.navigate(route) { launchSingleTop = same }
+                    nav.currentBackStackEntry?.savedStateHandle?.set(OPENED, route)
                 } catch (e: IllegalArgumentException) {
                     Toast.makeText(context, "এই পাতাটি অ্যাপে পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
                 }

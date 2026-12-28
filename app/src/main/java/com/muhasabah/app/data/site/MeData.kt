@@ -117,7 +117,9 @@ data class MeProfile(
     val joined: String,
     /** Gender never set (OTHER) — the page asks "ভাই নাকি বোন?" once. */
     val needsGender: Boolean,
-    val hideAmalnama: Boolean,
+    /** The two privacy switches; null when the page does not show them (Ustadhji). */
+    val hideFromOthers: Boolean?,
+    val hideFromUstadh: Boolean?,
     val updateNameAction: String?,
     val setGenderAction: String?,
 )
@@ -134,6 +136,7 @@ fun parseMeProfile(flight: Flight): MeProfile {
     val actions = flight.meToastActions()
     val genderAction = actions.entries.firstOrNull { it.key.startsWith("সংরক্ষিত হয়েছে") }?.value
     val gender = if (at >= 0) t.getOrNull(at + 2).orEmpty() else ""
+    val privacy = flight.firstProps("AmalPrivacyToggle")
     return MeProfile(
         name = name,
         email = flight.firstProps("ChangeEmailForm")?.str("currentEmail").orEmpty(),
@@ -141,7 +144,8 @@ fun parseMeProfile(flight: Flight): MeProfile {
         genderLabel = gender,
         joined = joined,
         needsGender = genderAction != null || "আপনি ভাই নাকি বোন?" in t,
-        hideAmalnama = flight.firstProps("AmalPrivacyToggle")?.bool("initialHidden") ?: false,
+        hideFromOthers = privacy?.bool("initialHideOthers"),
+        hideFromUstadh = privacy?.bool("initialHideUstadh"),
         updateNameAction = actions["নাম আপডেট হয়েছে।"],
         setGenderAction = genderAction,
     )
@@ -159,9 +163,9 @@ suspend fun meSetGender(client: OkHttpClient, profile: MeProfile, gender: String
     meCallFormAction(client, id, ME_PROFILE_PATH, form("gender" to gender))
 }
 
-/** setHideAmalnama(hidden) — AmalPrivacyToggle. */
-suspend fun SiteBridge.meSetHideAmalnama(hidden: Boolean) {
-    action("setHideAmalnama", ME_PROFILE_PATH, hidden)
+/** setAmalPrivacy("others" | "ustadh", hidden) — AmalPrivacyToggle. "others" = everyone except Ustadhji. */
+suspend fun SiteBridge.meSetAmalPrivacy(from: String, hidden: Boolean) {
+    action("setAmalPrivacy", ME_PROFILE_PATH, from, hidden)
 }
 
 /** changeOwnEmail({email, currentPassword}) → (success, message). */

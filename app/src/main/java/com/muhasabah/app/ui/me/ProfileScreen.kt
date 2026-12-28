@@ -63,7 +63,6 @@ import com.muhasabah.app.data.site.MeProfile
 import com.muhasabah.app.data.site.meChangeEmail
 import com.muhasabah.app.data.site.meChangePassword
 import com.muhasabah.app.data.site.meSetGender
-import com.muhasabah.app.data.site.meSetHideAmalnama
 import com.muhasabah.app.data.site.meUpdateName
 import com.muhasabah.app.data.site.parseMeProfile
 import com.muhasabah.app.ui.common.AppTopBar
@@ -332,55 +331,5 @@ private fun PasswordCard() {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             else { Icon(Icons.Rounded.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("পাসওয়ার্ড পরিবর্তন করুন") }
         }
-    }
-}
-
-@Suppress("unused")
-@Composable
-private fun PrivacyCard(initialHidden: Boolean) {
-    val site = app().site
-    val toast = rememberToast()
-    val scope = rememberCoroutineScope()
-    var hidden by remember { mutableStateOf(initialHidden) }
-    LaunchedEffect(initialHidden) { hidden = initialHidden }
-    var busy by remember { mutableStateOf(false) }
-
-    fun toggle() {
-        if (busy) return
-        val next = !hidden
-        hidden = next
-        busy = true
-        scope.launch {
-            try {
-                site.meSetHideAmalnama(next)
-                toast(if (next) "আমলনামা এখন গোপন।" else "আমলনামা আবার উস্তাদজির কাছে দৃশ্যমান।")
-            } catch (e: Exception) {
-                hidden = !next
-                toast(e.meMessage("প্রাইভেসি পরিবর্তন করা যায়নি।"))
-            } finally { busy = false }
-        }
-    }
-
-    MeCard("আমলনামা প্রাইভেসি", Icons.Rounded.Shield, "চালু করলে উস্তাদজি আপনার আমলনামা দেখতে বা রিভিউ করতে পারবেন না। নিজের আমলনামা আপনি সবসময় দেখতে ও জমা দিতে পারবেন।") {
-        val shape = RoundedCornerShape(12.dp)
-        Row(
-            Modifier.fillMaxWidth().clip(shape)
-                .background(if (hidden) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .border(1.dp, if (hidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-                .clickable(enabled = !busy) { toggle() }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("আমার আমলনামা গোপন রাখুন", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-            Switch(checked = hidden, onCheckedChange = { toggle() }, enabled = !busy)
-        }
-        Text(
-            if (hidden) "চালু: উস্তাদজি আপনার আমলনামা দেখতে বা মন্তব্য করতে পারবেন না।" else "বন্ধ: উস্তাদজি আপনার আমলনামা দেখে পরামর্শ দিতে পারবেন।",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
