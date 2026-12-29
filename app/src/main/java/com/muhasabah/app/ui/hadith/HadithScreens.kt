@@ -27,13 +27,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -74,7 +75,7 @@ fun HadithBooksScreen(onOpen: (String) -> Unit) {
                     file.groups.forEach { group ->
                         item(key = "g-${group.id}") {
                             Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
-                                Text(group.title, style = MaterialTheme.typography.titleMedium)
+                                OwnText(group.title, style = MaterialTheme.typography.titleMedium)
                                 group.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
@@ -91,7 +92,7 @@ private fun BookRow(book: HadithBook, onClick: () -> Unit) {
     SectionCard(onClick = onClick) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(book.nameBn, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OwnText(book.nameBn, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(book.nameAr, style = ArabicStyle.copy(fontSize = 18.sp, lineHeight = 28.sp), color = MaterialTheme.colorScheme.primary)
             }
             Text(book.compilerBn, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -115,7 +116,7 @@ fun HadithSectionsScreen(bookId: String, onBack: () -> Unit, onOpen: (Int) -> Un
                 allSections.firstOrNull { n >= it.first && n <= it.last }?.let { sec ->
                     HadithJump.book = bookId; HadithJump.pending = n
                     onOpen(sec.number); null
-                } ?: "এই কিতাবে হাদীস নং ${bn(n)} পাওয়া যায়নি"
+                } ?: "এই কিতাবে হাদীস নং ${bn(hadithNumberText(n))} পাওয়া যায়নি"
             }
         })
     }) { padding ->
@@ -143,7 +144,7 @@ fun HadithSectionsScreen(bookId: String, onBack: () -> Unit, onOpen: (Int) -> Un
                                 NumberBadge(section.number)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(section.title, style = MaterialTheme.typography.titleSmall)
+                                    OwnText(section.title, style = MaterialTheme.typography.titleSmall)
                                     Text(
                                         "হাদীস ${bn(hadithNumberText(section.first))}–${bn(hadithNumberText(section.last))}",
                                         style = MaterialTheme.typography.bodySmall,
@@ -171,13 +172,13 @@ fun HadithReaderScreen(bookId: String, section: Int, onBack: () -> Unit, onOpen:
     val loader = rememberLoader(bookId to section) { application.api.hadith(bookId, section) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var highlight by rememberSaveable { mutableStateOf<Int?>(null) }
+    var highlight by rememberSaveable { mutableStateOf<Double?>(null) }
 
     Scaffold(
         topBar = {
             val ready = (loader.state as? Load.Ready)?.value
             AppTopBar(
-                title = info?.second?.title ?: "অধ্যায় ${bn(section)}",
+                title = info?.second?.title?.let(com.muhasabah.app.ui.common.Lang::own) ?: "অধ্যায় ${bn(section)}",
                 subtitle = info?.first?.nameBn,
                 onBack = onBack,
                 actions = {
@@ -188,7 +189,7 @@ fun HadithReaderScreen(bookId: String, section: Int, onBack: () -> Unit, onOpen:
                             else -> info?.third.orEmpty().firstOrNull { n >= it.first && n <= it.last }?.let { other ->
                                 HadithJump.book = bookId; HadithJump.pending = n
                                 onOpen(other.number); null
-                            } ?: "এই কিতাবে হাদীস নং ${bn(n)} পাওয়া যায়নি"
+                            } ?: "এই কিতাবে হাদীস নং ${bn(hadithNumberText(n))} পাওয়া যায়নি"
                         }
                     }
                 },
@@ -257,7 +258,7 @@ private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, sec
     SectionCard(if (highlighted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("হাদীস নং ${bn(hadith.number)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Text("হাদীস নং ${bn(hadithNumberText(hadith.number))}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 grade(hadith, allSahih, palette)?.let { g ->
                     Surface(shape = MaterialTheme.shapes.small, color = g.color.copy(alpha = 0.12f)) {
                         Text(g.label, color = g.color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
@@ -273,14 +274,14 @@ private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, sec
             }
             if (hadith.arabic.isNotBlank()) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text(hadith.arabic, style = ArabicStyle.copy(fontSize = 21.sp, lineHeight = 40.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    OwnText(hadith.arabic, style = ArabicStyle.copy(fontSize = 21.sp, lineHeight = 40.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             hadith.narrator?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(hadith.text, style = MaterialTheme.typography.bodyLarge)
+            OwnText(hadith.text, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -288,19 +289,19 @@ private fun HadithCard(hadith: HadithEntry, allSahih: Boolean, book: String, sec
 /** A hadith number typed in one screen, to be shown when its chapter opens. */
 internal object HadithJump {
     var book: String? = null
-    var pending: Int? = null
+    var pending: Double? = null
 }
 
 /** "১২৩" / "123" → 123. */
-private fun hadithNumberOf(s: String): Int? =
-    s.trim().map { ch -> if (ch in '০'..'৯') '0' + (ch - '০') else ch }.joinToString("").toIntOrNull()
+private fun hadithNumberOf(s: String): Double? =
+    s.trim().map { ch -> if (ch in '০'..'৯') '0' + (ch - '০') else ch }.joinToString("").toDoubleOrNull()
 
 /**
  * Small "হাদীস নং" box in the top bar (opposite the back button, so it stays while the hadiths scroll): type a
  * number and go straight to that hadith. [go] returns a message to show when the number is not there, else null.
  */
 @Composable
-private fun HadithJumpBox(go: (Int) -> String?) {
+private fun HadithJumpBox(go: (Double) -> String?) {
     var value by rememberSaveable { mutableStateOf("") }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -309,7 +310,7 @@ private fun HadithJumpBox(go: (Int) -> String?) {
         val n = hadithNumberOf(value)
         val error = if (n == null) "সঠিক নম্বর লিখুন" else go(n)
         if (error == null) focus.clearFocus()
-        else android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_SHORT).show()
+        else android.widget.Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t(error), android.widget.Toast.LENGTH_SHORT).show()
     }
     Row(
         Modifier
@@ -323,13 +324,13 @@ private fun HadithJumpBox(go: (Int) -> String?) {
     ) {
         androidx.compose.foundation.text.BasicTextField(
             value = value,
-            onValueChange = { v -> value = v.filter { it.isDigit() }.take(6) },
+            onValueChange = { v -> value = v.filter { it.isDigit() || it == '.' }.take(7) },
             modifier = Modifier.weight(1f),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Go,
             ),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { submit() }),

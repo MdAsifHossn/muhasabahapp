@@ -368,7 +368,8 @@ fun parseStaffAdminOverview(flight: Flight): StaffAdminOverview {
     return StaffAdminOverview(
         dateLine = t.firstOrNull { it.contains("ব্যবহারকারী ও আজকের আমলনামার সারসংক্ষেপ") }?.substringBefore(" —")?.trim().orEmpty(),
         submitted = if (totalAt > 0) hero[totalAt - 1] else stats.firstOrNull { it.label == "আজ জমা" }?.value ?: "০",
-        totalMembers = if (totalAt >= 0) hero[totalAt].removePrefix("/") else stats.firstOrNull()?.value ?: "০",
+        // The site sends "/" and the number as two texts.
+        totalMembers = if (totalAt >= 0) hero[totalAt].removePrefix("/").ifBlank { hero.getOrNull(totalAt + 1).orEmpty() } else stats.firstOrNull()?.value ?: "০",
         stats = stats,
         unsetGenderNote = unset,
         newest = newest,

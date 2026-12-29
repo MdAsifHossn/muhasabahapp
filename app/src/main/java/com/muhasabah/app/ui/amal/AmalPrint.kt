@@ -87,19 +87,19 @@ object AmalPrint {
 
         // Header
         bold.textSize = 16f; bold.color = BRAND
-        c.drawText("আমলনামা — আমলের খাতা", M, M + 14f, bold)
+        c.put("আমলনামা — আমলের খাতা", M, M + 14f, bold)
         bold.textSize = 11f; bold.color = INK
-        c.drawText(grid.memberName, M, M + 32f, bold)
+        c.put(grid.memberName, M, M + 32f, bold)
         text.textSize = 8.5f; text.color = MUTED
         val window = cols.takeIf { it.isNotEmpty() }?.let { bn(grid.columns[it.first()].fullLabel) + " – " + bn(grid.columns[it.last()].fullLabel) } ?: ""
-        c.drawText("$rangeLabel  •  $window", M, M + 45f, text)
+        c.put("$rangeLabel  •  $window", M, M + 45f, text)
         val right = "সম্পন্নতা ${grid.totalPercent}" + if (pages > 1) "   •   পৃষ্ঠা ${bn(pageNo)}/${bn(pages)}" else ""
         bold.textSize = 10f; bold.color = BRAND
-        c.drawText(right, W - M - bold.measureText(right), M + 14f, bold)
+        c.put(right, W - M - bold.widthOf(right), M + 14f, bold)
         if (grid.topMissed.isNotEmpty()) {
             text.textSize = 8f; text.color = 0xFFC62828.toInt()
             val miss = "সবচেয়ে বেশি মিস: " + grid.topMissed.joinToString("  •  ") { "${it.first} (${it.second})" }
-            c.drawText(TextUtils.ellipsize(miss, text, W - 2 * M - 260f, TextUtils.TruncateAt.END).toString(), W - M - minOf(text.measureText(miss), W - 2 * M - 260f), M + 32f, text)
+            c.put(TextUtils.ellipsize(miss, text, W - 2 * M - 260f, TextUtils.TruncateAt.END).toString(), W - M - minOf(text.widthOf(miss), W - 2 * M - 260f), M + 32f, text)
         }
 
         // Table geometry: everything fits the page (row height shrinks for long lists).
@@ -119,14 +119,14 @@ object AmalPrint {
             box.color = color; c.drawRect(x, y, x + w, y + h, box); c.drawRect(x, y, x + w, y + h, line)
         }
         fun centered(s: String, x: Float, y: Float, w: Float, h: Float, p: TextPaint) {
-            val tw = p.measureText(s)
-            c.drawText(s, x + (w - tw) / 2, y + h / 2 + p.textSize * 0.36f, p)
+            val tw = p.widthOf(s)
+            c.put(s, x + (w - tw) / 2, y + h / 2 + p.textSize * 0.36f, p)
         }
 
         // Head row
         cell(M, top, nameW, headH, HEAD)
         bold.textSize = 8.5f; bold.color = INK
-        c.drawText("আমল", M + 4f, top + headH / 2 + 3f, bold)
+        c.put("আমল", M + 4f, top + headH / 2 + 3f, bold)
         cols.forEachIndexed { i, ci ->
             val col = grid.columns[ci]
             val x = M + nameW + i * dayW
@@ -176,7 +176,7 @@ object AmalPrint {
         val fy = top + headH + rows.size * rowH
         cell(M, fy, nameW, footH, HEAD)
         bold.textSize = 7.5f; bold.color = INK
-        c.drawText("দিনের সম্পন্নতা", M + 4f, fy + footH / 2 + 2.5f, bold)
+        c.put("দিনের সম্পন্নতা", M + 4f, fy + footH / 2 + 2.5f, bold)
         cols.forEachIndexed { i, ci ->
             val p = grid.columns[ci].percent
             val x = M + nameW + i * dayW
@@ -198,13 +198,13 @@ object AmalPrint {
             AmalCellState.EXEMPT to "— ওজরের দিন", AmalCellState.NO_ENTRY to "· এন্ট্রি নেই",
         ).forEach { (st, label) ->
             box.color = fill(st); c.drawRect(lx, ly - 7f, lx + 9f, ly + 1f, box); c.drawRect(lx, ly - 7f, lx + 9f, ly + 1f, line)
-            c.drawText(label, lx + 12f, ly, text)
-            lx += 12f + text.measureText(label) + 14f
+            c.put(label, lx + 12f, ly, text)
+            lx += 12f + text.widthOf(label) + 14f
         }
         box.color = TAKBIR; c.drawRect(lx, ly - 7f, lx + 9f, ly + 1f, box)
-        c.drawText("তাকবীরে উলা / আউয়াল ওয়াক্ত", lx + 12f, ly, text)
+        c.put("তাকবীরে উলা / আউয়াল ওয়াক্ত", lx + 12f, ly, text)
         val stamp = "amalnama.vercel.app"
-        c.drawText(stamp, W - M - text.measureText(stamp), ly, text)
+        c.put(stamp, W - M - text.widthOf(stamp), ly, text)
     }
 
     /** Opens Android's print dialog (a printer, or "Save as PDF"). */
@@ -271,3 +271,7 @@ object AmalPrint {
         }
     }
 }
+
+/** The printed sheet is Bangla in both languages. */
+internal fun Canvas.put(s: String, x: Float, y: Float, p: Paint) = drawText(s, x, y, p)
+internal fun Paint.widthOf(s: String): Float = measureText(s)

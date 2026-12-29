@@ -44,7 +44,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -54,7 +54,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -462,7 +463,7 @@ private fun Bubble(row: ChatRow.Msg, onMenu: () -> Unit, onReact: (String) -> Un
                 if (m.deleted) {
                     Text("বার্তাটি মুছে ফেলা হয়েছে", fontStyle = FontStyle.Italic, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 } else {
-                    Text(m.body, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 24.sp), color = scheme.onSurface)
+                    OwnText(m.body, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 24.sp), color = scheme.onSurface)
                 }
                 Row(
                     Modifier.align(Alignment.End).padding(top = 2.dp),
@@ -591,7 +592,7 @@ private fun MessageMenu(
     val canAct = !message.deleted && !message.pending
     val itemColors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        com.muhasabah.app.ui.common.SheetColumn(Modifier.padding(bottom = 16.dp)) {
             if (!message.failed && canAct) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     SOCIAL_REACTIONS.forEach { emoji ->

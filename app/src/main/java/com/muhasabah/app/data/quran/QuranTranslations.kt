@@ -37,6 +37,9 @@ object QuranTranslations {
         QuranTranslation("bn.hoque", "জহুরুল হক", "", "https://api.alquran.cloud/v1/quran/bn.hoque"),
     )
 
+    /** The name shown under the translated text. */
+    fun credit(id: String): String = option(id).let { if (it.id == "qc.161" || it.id == "qc.162") "${it.name} • ${it.by}" else it.name }
+
     fun option(id: String) = all.firstOrNull { it.id == id } ?: all[0]
 
     private val mutex = Mutex()

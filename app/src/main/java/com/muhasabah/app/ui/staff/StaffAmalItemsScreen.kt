@@ -30,14 +30,14 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -198,7 +198,7 @@ private fun AmalItemsBody(data: StaffAmalItems, tab: String, onTab: (String) -> 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.titleBn, fontWeight = FontWeight.SemiBold)
+                                com.muhasabah.app.ui.common.OwnText(item.titleBn, fontWeight = FontWeight.SemiBold)
                                 item.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                             if (editable) {

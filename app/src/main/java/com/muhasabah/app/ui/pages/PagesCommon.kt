@@ -30,11 +30,11 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -142,7 +142,7 @@ fun PagesEmpty(title: String, body: String, modifier: Modifier = Modifier) {
 fun pagesCopy(context: Context, text: String, success: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("text", text))
-    Toast.makeText(context, success, Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t(success), Toast.LENGTH_SHORT).show()
 }
 
 fun pagesShare(context: Context, title: String, text: String) {
@@ -157,7 +157,7 @@ fun pagesShare(context: Context, title: String, text: String) {
 /** Opens a file/URL (PDF, EPUB, external site) in the system app, like the website's target=_blank. */
 fun pagesOpenExternal(context: Context, url: String) {
     val ok = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    if (!ok) Toast.makeText(context, "এটি খোলার মতো কোনো অ্যাপ পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+    if (!ok) Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t("এটি খোলার মতো কোনো অ্যাপ পাওয়া যায়নি"), Toast.LENGTH_SHORT).show()
 }
 
 /** Saves a file to Downloads with the system download manager. */
@@ -169,7 +169,7 @@ fun pagesDownload(context: Context, url: String, title: String) {
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
         (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-        Toast.makeText(context, "ডাউনলোড শুরু হয়েছে", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t("ডাউনলোড শুরু হয়েছে"), Toast.LENGTH_SHORT).show()
     }.onFailure { pagesOpenExternal(context, url) }
 }
 

@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.me
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +47,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -96,7 +98,8 @@ fun MeBooksScreen() {
     Scaffold(
         topBar = { AppTopBar("দ্বীনি বই", subtitle = "পাঠরত বই ও প্রতিদিনের পড়ার অগ্রগতি", onBack = nav::back) },
         floatingActionButton = {
-            if (loader.value != null) {
+            // The empty list has its own button in the middle.
+            if (loader.value?.books?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("নতুন বই") })
             }
         },
@@ -164,7 +167,7 @@ private fun BookCard(book: MeBook, data: MeBooks, onChanged: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OwnText(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         (book.author ?: "লেখক উল্লেখ নেই") + (book.publisher?.let { " • $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
@@ -213,7 +216,7 @@ private fun BookCard(book: MeBook, data: MeBooks, onChanged: () -> Unit) {
                             }
                         },
                         enabled = busy == null,
-                        modifier = Modifier.height(52.dp),
+                        modifier = Modifier.heightIn(min = 52.dp),
                     ) { if (busy == "log") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Text("যোগ") }
                 }
                 OutlinedTextField(
@@ -235,7 +238,7 @@ private fun BookCard(book: MeBook, data: MeBooks, onChanged: () -> Unit) {
                             onClick = { run("status-$status", "অবস্থা পরিবর্তন হয়েছে।") { meUpdateBookStatus(client, data, book.id, status) } },
                             enabled = busy == null,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            modifier = Modifier.height(36.dp),
+                            modifier = Modifier.heightIn(min = 36.dp),
                         ) {
                             if (busy == "status-$status") CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) else Text(label, style = MaterialTheme.typography.labelLarge)
                         }
@@ -299,7 +302,7 @@ private fun NewBookSheet(data: MeBooks, onDismiss: () -> Unit, onSaved: () -> Un
                 )
                 ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = it }, modifier = Modifier.weight(1f)) {
                     OutlinedTextField(
-                        value = meBookStatusLabel(status),
+                        value = com.muhasabah.app.ui.common.Lang.t(meBookStatusLabel(status)),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("অবস্থা") },
@@ -328,7 +331,7 @@ private fun NewBookSheet(data: MeBooks, onDismiss: () -> Unit, onSaved: () -> Un
                     }
                 },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
             ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Text("বই যোগ করুন") }
         }
     }

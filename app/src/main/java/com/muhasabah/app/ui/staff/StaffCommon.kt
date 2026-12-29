@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.staff
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,14 +32,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -332,7 +333,7 @@ internal fun StaffSelect(label: String, value: String, options: List<Pair<String
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { if (enabled) open = it }, modifier = modifier) {
         OutlinedTextField(
-            value = options.firstOrNull { it.first == value }?.second ?: "",
+            value = com.muhasabah.app.ui.common.Lang.t(options.firstOrNull { it.first == value }?.second ?: ""),
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
@@ -369,7 +370,7 @@ internal fun StaffCheck(title: String, helper: String?, checked: Boolean, onChan
 
 @Composable
 internal fun StaffSubmitButton(text: String, busy: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled && !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+    Button(onClick = onClick, enabled = enabled && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Text(if (busy) "সংরক্ষণ হচ্ছে…" else text)
     }
 }

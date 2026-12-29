@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,13 +50,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -189,8 +191,8 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
             } finally { busy = false }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        com.muhasabah.app.ui.common.SheetColumn(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp), spacing = 12.dp) {
             Text("আমলনামা PDF ও ছবি (A4)", style = MaterialTheme.typography.titleLarge)
             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(false to "আমার আমল সহ", true to "ফাঁকা (কলমে পূরণ)").forEachIndexed { i, (value, label) ->
@@ -198,14 +200,21 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                         selected = blank == value,
                         onClick = { blank = value },
                         shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
-                    ) { Text(label, maxLines = 1) }
+                        icon = {},
+                    ) {
+                        Text(
+                            label,
+                            maxLines = 1,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
+                        )
+                    }
                 }
             }
             if (blank) Text(
                 "৭ দিনের ফাঁকা ছক, শুক্রবার থেকে বৃহস্পতিবার। তারিখ, নিজের নাম, ${if (female) "পিতা বা স্বামীর" else "পিতার"} নাম, আমল ও বইয়ের নাম — সব খালি থাকবে। প্রিন্ট করে কলম দিয়ে পূরণ করে উস্তাদজিকে দেখানো যাবে।",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             ) else {
-            if (female) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (female) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !husband, onClick = { husband = false }, label = { Text("পিতার নাম") })
                 FilterChip(selected = husband, onClick = { husband = true }, label = { Text("স্বামীর নাম") })
             }
@@ -237,7 +246,7 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text("${AmalSheetPdf.dateLabel(startDate)} — ${AmalSheetPdf.dateLabel(startDate.plusDays(days - 1L))}")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = start == fridayStart(days), onClick = { start = fridayStart(days) }, label = { Text("শুক্রবার থেকে") })
                 FilterChip(selected = start == untilToday(days), onClick = { start = untilToday(days) }, label = { Text("আজ পর্যন্ত") })
                 FilterChip(selected = start == today.toString(), onClick = { start = today.toString() }, label = { Text("আজ থেকে (খালি ছক)") })
@@ -278,16 +287,28 @@ private fun PrintSheet(grid: AmalGrid, member: String?, onDismiss: () -> Unit) {
     if (picking) {
         val zone = java.time.ZoneOffset.UTC
         val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = startDate.atStartOfDay(zone).toInstant().toEpochMilli())
-        androidx.compose.material3.DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { start = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
-                    picking = false
-                }) { Text("ঠিক আছে") }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("বাতিল") } },
-        ) { androidx.compose.material3.DatePicker(state) }
+        // The material date picker is always 360 dp wide: on a narrower phone it is drawn a little smaller, not cut off.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val full = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.density
+        val fitted = androidx.compose.ui.unit.Density(full * (widthDp / 384f).coerceIn(0.7f, 1f), density.fontScale.coerceAtMost(1.15f))
+        androidx.compose.ui.window.Dialog({ picking = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides fitted) {
+                val colors = androidx.compose.material3.DatePickerDefaults.colors()
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.containerColor, modifier = Modifier.width(360.dp).padding(vertical = 8.dp)) {
+                    Column {
+                        androidx.compose.material3.DatePicker(state, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), colors = colors)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                            TextButton(onClick = { picking = false }) { Text("বাতিল") }
+                            TextButton(onClick = {
+                                state.selectedDateMillis?.let { start = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+                                picking = false
+                            }) { Text("ঠিক আছে") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -545,10 +566,12 @@ private fun cellBackground(state: AmalCellState): Color =
 
 private val NAME_W = 132.dp
 private val DAY_W = 46.dp
-private val HEAD_H = 58.dp
+// Row heights follow the phone's text size, so large text is not cut.
+private val grow: Float @Composable get() = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+private val HEAD_H @Composable get() = 58.dp * grow
 // Short rows so more amals fit on a phone screen (2 lines of the 11 sp name fit).
-private val ROW_H = 36.dp
-private val FOOT_H = 36.dp
+private val ROW_H @Composable get() = 36.dp * grow
+private val FOOT_H @Composable get() = 36.dp * grow
 
 /** Paper-style grid: amal names fixed on the left, days scroll sideways (newest visible first). */
 @Composable
@@ -576,7 +599,7 @@ private fun GridTable(grid: AmalGrid, onDay: (String) -> Unit) {
                         verticalArrangement = Arrangement.Center,
                     ) {
                         // Only the amal's name: points / targets are worked out on the server and not shown here.
-                        Text(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        com.muhasabah.app.ui.common.OwnText(row.title, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (takbir) takbirTint else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(FOOT_H).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
@@ -718,7 +741,7 @@ private fun DayCard(grid: AmalGrid, index: Int, onClick: () -> Unit) {
                         (if (col.isPeriodDay) " • শরয়ী ওজরের দিন" else ""),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (missed.isNotEmpty()) Text("মিস: " + missed.joinToString(", ") { it.first.title }, style = MaterialTheme.typography.bodySmall, color = AmalDanger)
+                if (missed.isNotEmpty()) com.muhasabah.app.ui.common.OwnText(com.muhasabah.app.ui.common.Lang.t("মিস:") + " " + missed.joinToString(", ") { it.first.title }, style = MaterialTheme.typography.bodySmall, color = AmalDanger)
                 if (partial.isNotEmpty()) Text(
                     "আংশিক: " + partial.joinToString(", ") { "${it.first.title} (${it.second.value}${it.second.unit?.let { u -> " $u" } ?: ""})" },
                     style = MaterialTheme.typography.bodySmall, color = AmalWarning,
@@ -749,7 +772,7 @@ private fun CommentsSection(grid: AmalGrid, onChanged: () -> Unit) {
                 Surface(color = AmalGold.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(c.text, style = MaterialTheme.typography.bodyMedium)
+                            OwnText(c.text, style = MaterialTheme.typography.bodyMedium)
                             Text(c.meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (c.id != null) IconButton(onClick = { confirm = c }) { Icon(Icons.Rounded.Delete, contentDescription = "মন্তব্য মুছুন", tint = MaterialTheme.colorScheme.onSurfaceVariant) }

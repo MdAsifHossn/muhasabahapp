@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.me
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,14 +32,14 @@ import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -163,7 +164,7 @@ private fun GenderCard(profile: MeProfile, onDone: () -> Unit) {
                         }
                     },
                     enabled = busy == null,
-                    modifier = Modifier.weight(1f).height(50.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                 ) {
                     if (busy == value) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(label)
                 }
@@ -202,7 +203,7 @@ private fun NameCard(profile: MeProfile, onDone: () -> Unit) {
                 }
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) { if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary) else Text("সংরক্ষণ") }
     }
 }
@@ -239,7 +240,7 @@ private fun EmailCard(currentEmail: String, onDone: () -> Unit) {
     MeCard("ইমেইল পরিবর্তন", Icons.Rounded.Email, "নতুন ইমেইলই হবে আপনার লগইন ইমেইল। নিশ্চিত করতে বর্তমান পাসওয়ার্ড লাগবে।") {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("বর্তমান ইমেইল: ")
+                append(com.muhasabah.app.ui.common.Lang.t("বর্তমান ইমেইল: "))
                 pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface))
                 append(currentEmail)
                 pop()
@@ -279,7 +280,7 @@ private fun EmailCard(currentEmail: String, onDone: () -> Unit) {
                 }
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             else { Icon(Icons.Rounded.Email, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("ইমেইল পরিবর্তন করুন") }
@@ -326,7 +327,7 @@ private fun PasswordCard() {
                 }
             },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             else { Icon(Icons.Rounded.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("পাসওয়ার্ড পরিবর্তন করুন") }

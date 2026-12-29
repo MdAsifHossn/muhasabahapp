@@ -23,11 +23,12 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -139,8 +140,8 @@ private fun NoticeCard(n: StaffNotice, runner: StaffRunner, onEdit: () -> Unit, 
                 if (n.pinned) StaffPill("পিন করা", StaffGold, Icons.Rounded.PushPin)
                 StaffPill(AUDIENCE_TEXT[n.audience] ?: n.audience, when (n.audience) { "MALE" -> StaffInfo; "FEMALE" -> StaffFemale; else -> MaterialTheme.colorScheme.primary })
             }
-            Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(n.body, style = MaterialTheme.typography.bodyMedium)
+            OwnText(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            OwnText(n.body, style = MaterialTheme.typography.bodyMedium)
             Text("${n.authorName} • ${bnDate(n.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (n.canManage) {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -193,7 +194,7 @@ fun StaffReviewsScreen(initialMember: String?) {
                                     if (card.review.isVisibleToMember) StaffPill("সদস্য দেখতে পাবেন", MaterialTheme.colorScheme.primary, Icons.Rounded.Visibility)
                                     else StaffPill("ব্যক্তিগত নোট", MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.VisibilityOff)
                                 }
-                                Text(card.review.comment, style = MaterialTheme.typography.bodyMedium)
+                                OwnText(card.review.comment, style = MaterialTheme.typography.bodyMedium)
                                 if (card.review.mine || card.canDelete) {
                                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

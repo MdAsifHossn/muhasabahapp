@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.pages
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,14 +38,15 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -305,7 +307,7 @@ private fun BookCard(book: LibraryBookSummary, isSaved: Boolean, onToggleSave: (
                 )
             }
         }
-        Text(book.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        OwnText(book.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (book.authors.isNotEmpty()) {
             Text(book.authors.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -396,13 +398,13 @@ private fun BookHeader(book: LibraryBookDetail, isSaved: Boolean, onToggleSave: 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             BookCover(book.id, book.title, book.cover, large = true, modifier = Modifier.width(180.dp))
         }
-        Text(book.title, style = MaterialTheme.typography.headlineSmall)
+        OwnText(book.title, style = MaterialTheme.typography.headlineSmall)
         if (book.contributors.isNotEmpty()) {
             Column { book.contributors.forEach { (label, names) -> PagesLabelValue(label, names) } }
         }
         val read = book.readUrl
         if (read != null) {
-            Button(onClick = { pagesOpenExternal(context, read) }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Button(onClick = { pagesOpenExternal(context, read) }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("পড়ুন", fontWeight = FontWeight.Bold)

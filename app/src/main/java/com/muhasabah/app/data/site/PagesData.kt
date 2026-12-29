@@ -57,6 +57,52 @@ enum class HijriEvent(val label: String, val short: String, val description: Str
     val minor: Boolean get() = this == BID || this == MON_THU
 }
 
+/** New or full moon; [at] is the exact moment in Bangladesh time. Only the sky, no observances. */
+data class MoonEvent(val full: Boolean, val at: java.time.LocalDateTime) {
+    val label: String get() = if (full) "পূর্ণিমা" else "অমাবস্যা"
+}
+
+/** Moments of new and full moon: Meeus, Astronomical Algorithms ch. 49 (within a minute or so of the published tables). */
+object MoonPhases {
+    private val DHAKA = ZoneId.of("Asia/Dhaka")
+
+    /** [half] counts half lunations since the new moon of 6 January 2000: even = new moon, odd = full moon. */
+    private fun moment(half: Int): MoonEvent {
+        val full = half and 1 != 0
+        val k = half / 2.0
+        val t = k / 1236.85
+        val t2 = t * t
+        val t3 = t2 * t
+        val t4 = t3 * t
+        fun sin(degrees: Double) = kotlin.math.sin(Math.toRadians(degrees))
+        val e = 1 - 0.002516 * t - 0.0000074 * t2
+        val m = 2.5534 + 29.10535670 * k - 0.0000014 * t2 - 0.00000011 * t3
+        val a = 201.5643 + 385.81693528 * k + 0.0107582 * t2 + 0.00001238 * t3 - 0.000000058 * t4
+        val f = 160.7108 + 390.67050284 * k - 0.0016118 * t2 - 0.00000227 * t3 + 0.000000011 * t4
+        val o = 124.7746 - 1.56375588 * k + 0.0020672 * t2 + 0.00000215 * t3
+        val c = if (full) doubleArrayOf(-0.40614, 0.17302, 0.01614, 0.01043, 0.00734, -0.00515, 0.00209)
+        else doubleArrayOf(-0.40720, 0.17241, 0.01608, 0.01039, 0.00739, -0.00514, 0.00208)
+        val jd = 2451550.09766 + 29.530588861 * k + 0.00015437 * t2 - 0.000000150 * t3 + 0.00000000073 * t4 +
+            c[0] * sin(a) + c[1] * e * sin(m) + c[2] * sin(2 * a) + c[3] * sin(2 * f) + c[4] * e * sin(a - m) + c[5] * e * sin(a + m) + c[6] * e * e * sin(2 * m) -
+            0.00111 * sin(a - 2 * f) - 0.00057 * sin(a + 2 * f) + 0.00056 * e * sin(2 * a + m) - 0.00042 * sin(3 * a) + 0.00042 * e * sin(m + 2 * f) +
+            0.00038 * e * sin(m - 2 * f) - 0.00024 * e * sin(2 * a - m) - 0.00017 * sin(o) +
+            0.000325 * sin(299.77 + 0.107408 * k - 0.009173 * t2) + 0.000165 * sin(251.88 + 0.016321 * k) + 0.000164 * sin(251.83 + 26.651886 * k) +
+            0.000126 * sin(349.42 + 36.412478 * k) + 0.000110 * sin(84.66 + 18.206239 * k)
+        // 70 s: dynamical time → clock time in these decades.
+        val ms = ((jd - 2440587.5) * 86_400_000.0).toLong() - 70_000L
+        return MoonEvent(full, java.time.Instant.ofEpochMilli(ms).atZone(DHAKA).toLocalDateTime())
+    }
+
+    /** New and full moons by Bangladesh day, from [from] up to and including [to]. */
+    fun between(from: LocalDate, to: LocalDate): Map<LocalDate, MoonEvent> {
+        val epoch = LocalDate.of(2000, 1, 6).toEpochDay()
+        val half = 29.530588861 / 2
+        val first = Math.floor((from.toEpochDay() - epoch) / half).toInt() - 2
+        val last = Math.ceil((to.toEpochDay() - epoch) / half).toInt() + 2
+        return (first..last).map(::moment).filter { val d = it.at.toLocalDate(); d in from..to }.associateBy { it.at.toLocalDate() }
+    }
+}
+
 data class HijriDay(
     val date: LocalDate,
     val h: HijriDate,
@@ -65,11 +111,16 @@ data class HijriDay(
     /** Column in a Saturday-first week (0 = Saturday … 6 = Friday). */
     val col: Int,
     val events: List<HijriEvent>,
+    val bangla: BanglaDay,
+    val moon: MoonEvent? = null,
 ) {
     val major: HijriEvent? get() = events.firstOrNull { !it.minor }
 }
 
-data class HijriMonth(val month: Int, val year: Int, val days: List<HijriDay>, val gregorianLabel: String)
+/** Bangla calendar day; [m] 0 = বৈশাখ. */
+data class BanglaDay(val y: Int, val m: Int, val d: Int)
+
+data class HijriMonth(val month: Int, val year: Int, val days: List<HijriDay>, val gregorianLabel: String, val banglaLabel: String = "")
 
 data class UpcomingHijriEvent(val event: HijriEvent, val date: LocalDate, val daysLeft: Int, val h: HijriDate, val weekday: Int)
 
@@ -83,7 +134,7 @@ object HijriCalendar {
     val MONTHS_BN = listOf("মুহাররম", "সফর", "রবিউল আউয়াল", "রবিউস সানি", "জুমাদাল উলা", "জুমাদাল উখরা", "রজব", "শাবান", "রমজান", "শাওয়াল", "জিলকদ", "জিলহজ")
     val MONTHS_AR = listOf("مُحَرَّم", "صَفَر", "رَبِيع الأَوَّل", "رَبِيع الآخِر", "جُمَادَى الأُولَى", "جُمَادَى الآخِرَة", "رَجَب", "شَعْبَان", "رَمَضَان", "شَوَّال", "ذُو القَعْدَة", "ذُو الحِجَّة")
     val GREGORIAN_MONTHS_BN = listOf("জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর")
-    private val BANGLA_MONTHS = listOf("বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন", "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র")
+    val BANGLA_MONTHS = listOf("বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন", "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র")
     /** Index = JS weekday (0 = Sunday). */
     val WEEKDAYS_BN = listOf("রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার")
     /** Column headers, week starting Saturday. */
@@ -156,21 +207,23 @@ object HijriCalendar {
         return notes
     }
 
-    private fun day(date: LocalDate): HijriDay {
+    private fun day(date: LocalDate, moon: MoonEvent? = null): HijriDay {
         val h = toHijri(date)
         val w = weekday(date)
-        return HijriDay(date, h, w, (w + 1) % 7, eventsFor(h, w))
+        return HijriDay(date, h, w, (w + 1) % 7, eventsFor(h, w), banglaDay(date), moon)
     }
 
     fun buildYear(year: Int): List<HijriMonth> {
         val start = yearStart(year)
         val byMonth = sortedMapOf<Int, MutableList<HijriDay>>()
+        val moons = MoonPhases.between(start, start.plusDays(360))
         for (i in 0 until 360) {
-            val d = day(start.plusDays(i.toLong()))
+            val date = start.plusDays(i.toLong())
+            val d = day(date, moons[date])
             if (d.h.y != year) break
             byMonth.getOrPut(d.h.m) { ArrayList() } += d
         }
-        return byMonth.map { (m, days) -> HijriMonth(m, year, days, gregorianSpan(days.first().date, days.last().date)) }
+        return byMonth.map { (m, days) -> HijriMonth(m, year, days, gregorianSpan(days.first().date, days.last().date), banglaSpan(days.first().bangla, days.last().bangla)) }
     }
 
     private fun gregorianSpan(first: LocalDate, last: LocalDate): String {
@@ -179,6 +232,16 @@ object HijriCalendar {
         return if (first.year == last.year) {
             if (first.monthValue == last.monthValue) "$a ${bnDigits(first.year)}" else "$a – $b ${bnDigits(last.year)}"
         } else "$a ${bnDigits(first.year)} – $b ${bnDigits(last.year)}"
+    }
+
+    private fun banglaSpan(first: BanglaDay, last: BanglaDay): String {
+        val a = BANGLA_MONTHS[first.m]
+        val b = BANGLA_MONTHS[last.m]
+        return when {
+            first.y != last.y -> "$a ${bnDigits(first.y)} – $b ${bnDigits(last.y)}"
+            first.m != last.m -> "$a – $b ${bnDigits(last.y)}"
+            else -> "$a ${bnDigits(first.y)}"
+        }
     }
 
     /** First occurrence (from today) of each major event, nearest first. */
@@ -193,8 +256,8 @@ object HijriCalendar {
         return found.values.sortedBy { it.daysLeft }
     }
 
-    /** Bangladesh revised (2019) Bangla calendar date, e.g. "১৯ অগ্রহায়ণ ১৪৩৩". */
-    fun banglaDate(date: LocalDate): String {
+    /** Bangladesh revised (2019) Bangla calendar. */
+    fun banglaDay(date: LocalDate): BanglaDay {
         val boishakh = LocalDate.of(date.year, 4, 14)
         val startYear = if (!date.isBefore(boishakh)) date.year else date.year - 1
         var offset = (date.toEpochDay() - LocalDate.of(startYear, 4, 14).toEpochDay()).toInt()
@@ -205,7 +268,16 @@ object HijriCalendar {
             offset -= lengths[month]
             month++
         }
-        return "${bnDigits(offset + 1)} ${BANGLA_MONTHS[month]} ${bnDigits(startYear - 593)}"
+        return BanglaDay(startYear - 593, month, offset + 1)
+    }
+
+    /** e.g. "১৯ অগ্রহায়ণ ১৪৩৩". */
+    fun banglaDate(date: LocalDate): String = banglaDay(date).let { "${bnDigits(it.d)} ${BANGLA_MONTHS[it.m]} ${bnDigits(it.y)}" }
+
+    /** "রাত ৪:০৭". */
+    fun clock(t: java.time.LocalDateTime): String {
+        val part = when (t.hour) { in 4..5 -> "ভোর"; in 6..11 -> "সকাল"; in 12..14 -> "দুপুর"; in 15..17 -> "বিকাল"; in 18..19 -> "সন্ধ্যা"; else -> "রাত" }
+        return "$part ${bnDigits((t.hour + 11) % 12 + 1)}:${bnDigits("%02d".format(java.util.Locale.ROOT, t.minute))}"
     }
 
     fun formatHijri(h: HijriDate) = "${bnDigits(h.d)} ${MONTHS_BN[h.m - 1]} ${bnDigits(h.y)} হিজরি"

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
@@ -32,14 +33,16 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Lang
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -124,6 +127,8 @@ fun MeSettingsScreen() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            LanguageCard()
 
             AppUpdateCard()
 
@@ -276,6 +281,23 @@ private fun Swatch(theme: MeTheme) {
             Box(Modifier.width(30.dp).height(16.dp).clip(RoundedCornerShape(5.dp)).background(card))
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(primary))
             Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(accent))
+        }
+    }
+}
+
+/** বাংলা (default) or English, for this phone only; both names are always shown in their own language. */
+@Composable
+private fun LanguageCard() {
+    val context = LocalContext.current
+    MeCard("ভাষা", Icons.Rounded.Language, "অ্যাপের লেখা কোন ভাষায় দেখবেন। শুধু এই ফোনে বদলাবে।") {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(false to "বাংলা", true to "English").forEachIndexed { index, (en, label) ->
+                SegmentedButton(
+                    selected = Lang.english == en,
+                    onClick = { Lang.choose(context, en) },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                ) { OwnText(label, maxLines = 1) }
+            }
         }
     }
 }

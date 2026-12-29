@@ -7,6 +7,7 @@ import com.muhasabah.app.data.ApiException
 import com.muhasabah.app.data.ContentApi
 import com.muhasabah.app.data.site.QuranTafsir
 import com.muhasabah.app.data.site.QuranTafsirOptions
+import com.muhasabah.app.ui.common.bn
 import java.io.File
 import java.io.IOException
 import java.util.zip.GZIPInputStream
@@ -29,8 +30,21 @@ import okhttp3.Request
  * Each file is {"<ayah>": "<sanitised html>"}, the same text the site's /api/quran/tafsir returns.
  */
 object QuranTafsirStore {
-    /** Tafsir books shipped inside the APK (default book: ইবনে কাসীর). */
-    val BUNDLED = setOf(164, 166)
+    /** Tafsir books shipped inside the APK (267 = short tafsir of every ayah, the default). */
+    val BUNDLED = setOf(267, 164, 166, 514)
+
+    /** The short tafsir: has text for all 6236 ayahs, so it fills in where another book is silent. */
+    const val SHORT = 267
+
+    /** Books the site's API does not serve: the whole surah comes straight from quran.com. */
+    private val DIRECT = setOf(168)
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("quran-tafsir", Context.MODE_PRIVATE)
+
+    /** The book the reader chose last. */
+    fun chosen(context: Context): Int = prefs(context).getInt(key, 0).takeIf { id -> QuranTafsirOptions.any { it.id == id } } ?: QuranTafsirOptions.first().id
+    fun choose(context: Context, id: Int) = prefs(context).edit().putInt(key, id).apply()
+    private const val key = "book"
 
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
     private val memory = LruCache<String, Map<String, String>>(6)
@@ -70,8 +84,45 @@ object QuranTafsirStore {
         return runCatching { AppJson.decodeFromString(mapSerializer, f.readText()) }.getOrNull().orEmpty()
     }
 
+    /** The tafsir of one ayah, never empty: grouped commentary is found, and the short tafsir fills any gap. */
+    suspend fun get(context: Context, api: ContentApi, client: OkHttpClient, surah: Int, ayah: Int, id: Int): QuranTafsir {
+        if (id in DIRECT && complete(context, id, surah) == null) withContext(Dispatchers.IO) { downloadSurah(context, client, id, surah) }
+        if (QuranTafsirOptions.any { it.id == id && it.grouped }) grouped(context, client, surah, ayah, id)?.let { return it }
+        val found = own(context, api, surah, ayah, id)
+        if (id == SHORT) return found
+        val plain = found.text.replace(TAGS, " ").trim()
+        val note = when {
+            plain.isBlank() -> "এই বইয়ে এই আয়াতের আলাদা ব্যাখ্যা নেই। তাই সংক্ষিপ্ত তাফসীর দেখানো হলো।"
+            // These two books mark their commentary with [১]; without a mark there is only the translation.
+            (id == 166 || (id == 165 && plain.length < 250)) && !COMMENT_MARK.containsMatchIn(plain) ->
+                "এই বইয়ে এই আয়াতের শুধু অনুবাদ আছে। ব্যাখ্যার জন্য নিচে সংক্ষিপ্ত তাফসীর দেওয়া হলো।"
+            else -> return found
+        }
+        return found.copy(note = note, extra = complete(context, SHORT, surah)?.get(ayah.toString()).orEmpty())
+    }
+
+    private val TAGS = Regex("<[^>]*>")
+    private val COMMENT_MARK = Regex("\\[\\s*[০-৯0-9]+\\s*]")
+
+    /** Ibn Kathir and Ma'ariful Quran keep the text of a passage under its first ayah (sometimes in the surah before). */
+    private suspend fun grouped(context: Context, client: OkHttpClient, surah: Int, ayah: Int, id: Int): QuranTafsir? {
+        val map = complete(context, id, surah) ?: return null
+        val starts = map.filterValues { it.isNotBlank() }.keys.mapNotNull { it.toIntOrNull() }.sorted()
+        val end = (starts.firstOrNull { it > ayah } ?: ((map.keys.mapNotNull { it.toIntOrNull() }.maxOrNull() ?: ayah) + 1)) - 1
+        val start = starts.lastOrNull { it <= ayah }
+        if (start != null) {
+            val note = if (end > start) "এই বইয়ে আয়াত ${bn(start)}–${bn(end)} এর তাফসীর একসঙ্গে লেখা।" else ""
+            return QuranTafsir(surah, ayah, id, name(id), map[start.toString()].orEmpty(), note, from = start)
+        }
+        if (surah == 1) return null
+        if (complete(context, id, surah - 1) == null) withContext(Dispatchers.IO) { downloadSurah(context, client, id, surah - 1) }
+        val before = complete(context, id, surah - 1)?.filterValues { it.isNotBlank() } ?: return null
+        val from = before.keys.mapNotNull { it.toIntOrNull() }.maxOrNull() ?: return null
+        return QuranTafsir(surah, ayah, id, name(id), before[from.toString()].orEmpty(), "এই বইয়ে আগের সূরার ${bn(from)} নং আয়াত থেকে এই সূরার ${bn(end)} নং আয়াত পর্যন্ত তাফসীর একসঙ্গে লেখা।", from = 1)
+    }
+
     /** Phone first (bundled / downloaded / viewed before), then the site's API; online results are kept. */
-    suspend fun get(context: Context, api: ContentApi, surah: Int, ayah: Int, id: Int): QuranTafsir {
+    private suspend fun own(context: Context, api: ContentApi, surah: Int, ayah: Int, id: Int): QuranTafsir {
         complete(context, id, surah)?.let { map -> return QuranTafsir(surah, ayah, id, name(id), map[ayah.toString()].orEmpty()) }
         val viewed = withContext(Dispatchers.IO) { readViewed(context, id, surah) }
         viewed[ayah.toString()]?.let { return QuranTafsir(surah, ayah, id, name(id), it) }
@@ -103,7 +154,16 @@ object QuranTafsirStore {
 
     /** Downloads the whole surah [n] of book [id] (one request). Blocking; throws on failure. */
     fun downloadSurah(context: Context, client: OkHttpClient, id: Int, n: Int) {
-        if (isBundled(id) || surahFile(context, id, n).exists()) return
+        if (isBundled(id)) return
+        // Several ayahs on the page may ask for the same surah at once: one downloads, the others wait and read it.
+        synchronized(downloadLocks.getOrPut("$id:$n") { Any() }) {
+            if (!surahFile(context, id, n).exists()) fetchSurah(context, client, id, n)
+        }
+    }
+
+    private val downloadLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private fun fetchSurah(context: Context, client: OkHttpClient, id: Int, n: Int) {
         val request = Request.Builder()
             .url("https://api.quran.com/api/v4/tafsirs/$id/by_chapter/$n?per_page=300")
             .header("Accept", "application/json")

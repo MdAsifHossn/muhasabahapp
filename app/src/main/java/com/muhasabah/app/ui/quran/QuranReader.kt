@@ -49,14 +49,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -122,6 +123,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.android.awaitFrame
 
 private const val BISMILLAH_INDOPAK = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ"
@@ -283,7 +285,7 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
     val surahMeta = if (mode == "surah") surahs.getOrNull(currentId - 1) else null
     val title = surahMeta?.shortBangla() ?: if (mode == "surah") "সূরা ${bn(currentId)}" else "পারা ${bn(currentId)}"
     val subtitle = when {
-        surahMeta != null -> "${surahMeta.banglaMeaning} • ${bn(surahMeta.numberOfAyahs)} আয়াত"
+        surahMeta != null -> "${com.muhasabah.app.ui.common.Lang.own(surahMeta.banglaMeaning)} • ${bn(surahMeta.numberOfAyahs)} আয়াত"
         groups.isNotEmpty() -> listOf(groups.first(), groups.last()).map { surahs.getOrNull(it.surah - 1)?.shortBangla() ?: bn(it.surah) }.distinct().joinToString(" – ")
         else -> "লোড হচ্ছে…"
     }
@@ -412,9 +414,12 @@ fun QuranReaderScreen(mode: String, id: Int, initialSurah: Int = 0, initialAyah:
  */
 private suspend fun loadQuran(context: android.content.Context, application: com.muhasabah.app.MuhasabahApplication, mode: String, id: Int, reciter: String, script: String, translation: String): QuranResponse {
     val api = application.api
+    var translator = com.muhasabah.app.data.quran.QuranTranslations.credit(com.muhasabah.app.data.quran.QuranTranslations.DEFAULT)
     val response = try {
         // The chosen Bangla translation (downloaded once if needed; the bundled one otherwise).
         val texts = com.muhasabah.app.data.quran.QuranTranslations.texts(context, application.http, translation)
+        // The name must be of the text really shown: the bundled one is used when the chosen one is not on the phone.
+        if (texts != null) translator = com.muhasabah.app.data.quran.QuranTranslations.credit(translation)
         QuranBundle.load(context, mode, id, reciter, script, texts)
     } catch (e: CancellationException) {
         throw e
@@ -426,7 +431,7 @@ private suspend fun loadQuran(context: android.content.Context, application: com
     return response.copy(ayahs = response.ayahs.map {
         val arabic = quranStripBismillah(it.arabic, it.surahNumber, it.numberInSurah)
         // Tajweed ranges index the text as bundled: drop them if the text had to change.
-        if (arabic == it.arabic) it else it.copy(arabic = arabic, tajweed = emptyList())
+        if (arabic == it.arabic) it.copy(translator = translator) else it.copy(arabic = arabic, tajweed = emptyList(), translator = translator)
     })
 }
 
@@ -616,6 +621,7 @@ private fun ReaderList(
     val tajweedOn = prefs.tajweed
     val dark = readerIsDark()
     val bookmarkKeys = store.bookmarks.mapTo(HashSet()) { it.surah to it.ayah }
+    val tafsirBook = if (prefs.inlineTafsir) tafsirBook() else null
     val density = LocalDensity.current
     controller.chunkPadPx = with(density) { 6.dp.roundToPx() }
 
@@ -632,7 +638,7 @@ private fun ReaderList(
                     val ayah = ayahs[row.index]
                     val active = player.playingIndex == row.index
                     if (prefs.view == "bangla") {
-                        BanglaRow(ayah, active, prefs.banglaPx) { onAction(row.index) }
+                        BanglaRow(ayah, active, prefs.banglaPx, tafsir = { tafsirBook?.let { InlineTafsir(ayahs, row.index, it, prefs.banglaPx) { onTafsir(row.index) } } }) { onAction(row.index) }
                     } else {
                         AyahCard(
                             ayah = ayah,
@@ -649,6 +655,7 @@ private fun ReaderList(
                             onBookmark = { onBookmark(row.index) },
                             onTafsir = { onTafsir(row.index) },
                             onMore = { onAction(row.index) },
+                            tafsir = tafsirBook?.let { book -> { InlineTafsir(ayahs, row.index, book, prefs.banglaPx) { onTafsir(row.index) } } },
                         )
                     }
                 }
@@ -685,7 +692,7 @@ private fun SurahHeaderCard(surah: Surah, continuedFrom: Int?, script: String) {
             modifier = Modifier.padding(top = 6.dp),
         )
         Text(surah.shortBangla(), style = MaterialTheme.typography.titleLarge, color = HeroInk)
-        Text("${surah.banglaMeaning} • ${surah.englishName}", style = MaterialTheme.typography.bodySmall, color = HeroMuted)
+        Text("${com.muhasabah.app.ui.common.Lang.own(surah.banglaMeaning)} • ${surah.englishName}", style = MaterialTheme.typography.bodySmall, color = HeroMuted)
         if (continuedFrom != null) {
             Text("আয়াত ${bn(continuedFrom)} থেকে চলমান", style = MaterialTheme.typography.labelMedium, color = HeroGold, modifier = Modifier.padding(top = 8.dp))
         }
@@ -715,10 +722,19 @@ internal fun HeroPill(text: String) {
     )
 }
 
+/**
+ * The end-of-ayah rosette. A waqf / ruku sign on the last word has no width of its own and hangs over whatever follows,
+ * so it gets extra (non-breaking) room, otherwise it is drawn on top of the rosette.
+ */
+private fun ayahEnd(arabic: String, number: Int): String {
+    val hanging = arabic.trimEnd().lastOrNull()?.let { it in '\u06D6'..'\u06ED' || it in '\u0610'..'\u061A' } == true
+    return (if (hanging) "\u00A0\u00A0\u00A0\u00A0" else "\u00A0") + "\u06DD" + quranArabicDigits(number)
+}
+
 /** Arabic text + the traditional end-of-ayah rosette. */
 private fun ayahWithEnd(arabic: String, number: Int, gold: Color, tajweed: List<Int>, dark: Boolean): AnnotatedString = buildAnnotatedString {
     appendTajweed(arabic, tajweed, dark)
-    withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(" ۝" + quranArabicDigits(number)) }
+    withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(ayahEnd(arabic, number)) }
 }
 
 @Composable
@@ -737,6 +753,7 @@ private fun AyahCard(
     onBookmark: () -> Unit,
     onTafsir: () -> Unit,
     onMore: () -> Unit,
+    tafsir: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -756,7 +773,8 @@ private fun AyahCard(
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(scheme.primaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                Surface(onClick = onTafsir, shape = RoundedCornerShape(10.dp), color = scheme.surfaceContainerHigh, border = BorderStroke(1.dp, scheme.outlineVariant)) {
+                // With the tafsir already under the ayah the button is not needed.
+                if (tafsir == null) Surface(onClick = onTafsir, shape = RoundedCornerShape(10.dp), color = scheme.surfaceContainerHigh, border = BorderStroke(1.dp, scheme.outlineVariant)) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(15.dp), tint = scheme.onSurfaceVariant)
                         Spacer(Modifier.width(5.dp))
@@ -781,15 +799,17 @@ private fun AyahCard(
                 }
                 if (showTranslation && ayah.bangla.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = scheme.outlineVariant)
-                    Text(ayah.bangla, fontSize = banglaPx.sp, lineHeight = (banglaPx * 1.85f).sp, color = scheme.onSurface.copy(alpha = 0.92f))
+                    OwnText(ayah.bangla, fontSize = banglaPx.sp, lineHeight = (banglaPx * 1.85f).sp, color = scheme.onSurface.copy(alpha = 0.92f))
+                    TranslatorLine(ayah)
                 }
+                tafsir?.invoke()
             }
         }
     }
 }
 
 @Composable
-private fun BanglaRow(ayah: Ayah, active: Boolean, banglaPx: Int, onClick: () -> Unit) {
+private fun BanglaRow(ayah: Ayah, active: Boolean, banglaPx: Int, tafsir: @Composable () -> Unit = {}, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -803,7 +823,11 @@ private fun BanglaRow(ayah: Ayah, active: Boolean, banglaPx: Int, onClick: () ->
                 Text(bn(ayah.numberInSurah), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = scheme.primary)
             }
             Spacer(Modifier.width(12.dp))
-            Text(ayah.bangla, fontSize = banglaPx.sp, lineHeight = (banglaPx * 1.85f).sp, color = scheme.onSurface)
+            Column(Modifier.weight(1f)) {
+                OwnText(ayah.bangla, fontSize = banglaPx.sp, lineHeight = (banglaPx * 1.85f).sp, color = scheme.onSurface)
+                TranslatorLine(ayah)
+                tafsir()
+            }
         }
     }
 }
@@ -822,7 +846,7 @@ private fun MushafChunk(controller: ReaderController, rowIndex: Int, chunk: Read
                 val start = length
                 st[i - chunk.from] = start
                 appendTajweed(a.arabic, if (tajweed) a.tajweed else emptyList(), dark)
-                withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(" ۝" + quranArabicDigits(a.numberInSurah)) }
+                withStyle(SpanStyle(fontFamily = ayahEndFamily(), color = gold)) { append(ayahEnd(a.arabic, a.numberInSurah)) }
                 if (i == activeHere) addStyle(SpanStyle(background = highlight), start, length)
                 append(" ")
             }

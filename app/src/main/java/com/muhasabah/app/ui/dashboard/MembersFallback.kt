@@ -21,10 +21,10 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,7 +159,7 @@ private fun LeaderRow(m: LeaderMember, onClick: () -> Unit) {
 
 @Composable
 internal fun LeaderSheet(m: LeaderMember, open: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    com.muhasabah.app.ui.common.SheetColumn(Modifier.padding(horizontal = 16.dp).navigationBarsPadding(), spacing = 12.dp) {
         Text(m.name, style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetStat("র‍্যাংক", m.rank?.let { bn(it) } ?: "—", Modifier.weight(1f))

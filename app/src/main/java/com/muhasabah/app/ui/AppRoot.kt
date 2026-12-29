@@ -23,12 +23,12 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -132,7 +132,7 @@ private const val TAB_SLIDE_MS = 320
 private const val PAGE_MS = 300
 
 @Composable
-fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
+fun AppRoot(pendingUrl: String?, onUrlHandled: (String) -> Unit) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -152,7 +152,7 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
                     nav.navigate(route) { launchSingleTop = same }
                     nav.currentBackStackEntry?.savedStateHandle?.set(OPENED, route)
                 } catch (e: IllegalArgumentException) {
-                    Toast.makeText(context, "এই পাতাটি অ্যাপে পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t("এই পাতাটি অ্যাপে পাওয়া যায়নি"), Toast.LENGTH_SHORT).show()
                 }
             }
             override fun back() { if (!nav.popBackStack()) nav.showTab("home") }
@@ -163,7 +163,7 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
                     native != null -> open(native)
                     target.startsWith("http") && Uri.parse(target).host != com.muhasabah.app.data.SITE_HOST ->
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
-                    else -> Toast.makeText(context, "এই পাতাটি অ্যাপে পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                    else -> Toast.makeText(context, com.muhasabah.app.ui.common.Lang.t("এই পাতাটি অ্যাপে পাওয়া যায়নি"), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -174,7 +174,7 @@ fun AppRoot(pendingUrl: String?, onUrlHandled: () -> Unit) {
             // On a cold start the NavHost is not set up yet; wait for its first screen.
             androidx.compose.runtime.snapshotFlow { nav.currentBackStackEntry }.first { it != null }
             navigator.openSite(pendingUrl)
-            onUrlHandled()
+            onUrlHandled(pendingUrl)
         }
     }
 

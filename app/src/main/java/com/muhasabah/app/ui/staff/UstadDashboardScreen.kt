@@ -32,12 +32,12 @@ import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -125,7 +125,7 @@ private fun UstadBody(data: StaffUstadDashboard, full: Boolean) {
         stickyHeader(key = "tabs") {
             androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
                 listOf("সদস্যরা", "সারসংক্ষেপ", "টুলস").forEachIndexed { i, label ->
-                    androidx.compose.material3.Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) })
+                    androidx.compose.material3.Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, maxLines = 1, softWrap = false, style = com.muhasabah.app.ui.common.fitText(MaterialTheme.typography.titleSmall, max = 1.1f), fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) })
                 }
             }
         }

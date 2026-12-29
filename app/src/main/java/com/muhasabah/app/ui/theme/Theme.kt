@@ -226,7 +226,14 @@ fun MuhasabahTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    // A very narrow phone (or a large "display size") gets the layout of a 360 dp wide one, drawn a little smaller, so
+    // nothing is squeezed. Text follows the phone's setting up to 1.3 times; beyond that, screens would be unusable.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val fitted = remember(density, widthDp) {
+        androidx.compose.ui.unit.Density(density.density * (widthDp / 360f).coerceIn(0.8f, 1f), density.fontScale.coerceAtMost(1.3f))
+    }
+    CompositionLocalProvider(LocalPalette provides palette, androidx.compose.ui.platform.LocalDensity provides fitted) {
         MaterialTheme(colorScheme = scheme, typography = Type, shapes = if (palette.soft) SoftShapes else AppShapes, content = content)
     }
 }

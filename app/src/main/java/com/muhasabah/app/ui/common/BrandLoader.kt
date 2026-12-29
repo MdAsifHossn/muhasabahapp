@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.withStyle
@@ -119,7 +119,7 @@ fun BrandLoader(modifier: Modifier = Modifier, size: Dp = 84.dp, label: String? 
             val shown = dots.toInt()
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    append(label)
+                    append(Lang.t(label))
                     repeat(3) { i ->
                         withStyle(androidx.compose.ui.text.SpanStyle(color = if (i < shown) color else color.copy(alpha = 0f))) { append(".") }
                     }

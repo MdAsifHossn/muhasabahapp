@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.me
 
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -57,13 +58,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -300,7 +301,7 @@ private fun Timeline(m: PrayerMinutes, now: Int) {
     HeroCard(shape = RoundedCornerShape(14.dp)) {
         Text("পরবর্তী", color = palette.onHeroMuted, style = MaterialTheme.typography.labelMedium)
         Text(nextLabel, color = palette.onHero, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-        Text("${clockBn(nextStart, true)} • ${durationBn(inMinutes)} পর", color = palette.onHero.copy(alpha = 0.85f), modifier = Modifier.padding(top = 4.dp))
+        Text("${com.muhasabah.app.ui.common.Lang.t(clockBn(nextStart, true))} • ${com.muhasabah.app.ui.common.Lang.t("${durationBn(inMinutes)} পর")}", color = palette.onHero.copy(alpha = 0.85f), modifier = Modifier.padding(top = 4.dp))
     }
 
     SectionCard {
@@ -539,7 +540,7 @@ private fun LocationSheet(current: PrayerStore.Place, onDismiss: () -> Unit, onC
                 Text("সময়ের অবস্থান", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("নামাজ, সেহরি ও ইফতারের সময় এই জায়গার জন্য হিসাব হবে।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !locating, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Button(onClick = { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !locating, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))

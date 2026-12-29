@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.staff
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,7 +40,7 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -235,10 +236,10 @@ private fun StaffAmalnamaForm(data: StaffAmalnama, runner: StaffRunner, refresh:
                         Text("${bn(doneCount)}/${bn(data.items.size)} আমল • ${bn(percent)}%", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         Text(statusLine(data, dirty), style = MaterialTheme.typography.labelSmall, color = if (dirty) StaffWarning else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OutlinedButton(onClick = { save("draft") }, enabled = !runner.busy, modifier = Modifier.height(48.dp)) {
+                    OutlinedButton(onClick = { save("draft") }, enabled = !runner.busy, modifier = Modifier.heightIn(min = 48.dp)) {
                         if (pending == "draft") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("খসড়া")
                     }
-                    Button(onClick = { save("submit") }, enabled = !runner.busy, modifier = Modifier.height(48.dp)) {
+                    Button(onClick = { save("submit") }, enabled = !runner.busy, modifier = Modifier.heightIn(min = 48.dp)) {
                         if (pending == "submit") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         else Text(if (data.status == "SUBMITTED") "আপডেট" else "জমা দিন")
                     }
@@ -375,7 +376,7 @@ private fun AmalRow(item: DailyFormItem, value: Any?, readOnly: Boolean, color: 
 @Composable
 private fun AmalTitle(item: DailyFormItem, modifier: Modifier) {
     Column(modifier) {
-        Text(item.titleBn, style = MaterialTheme.typography.bodyLarge)
+        com.muhasabah.app.ui.common.OwnText(item.titleBn, style = MaterialTheme.typography.bodyLarge)
         val extra = listOfNotNull(
             item.dayLabel,
             item.description?.takeIf { it.isNotBlank() },

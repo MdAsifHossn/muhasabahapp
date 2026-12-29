@@ -32,12 +32,13 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -137,10 +138,10 @@ fun NoticesScreen() {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
                 NoticeBadges(n)
                 Spacer(Modifier.height(8.dp))
-                Text(n.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                OwnText(n.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 SelectionContainer {
-                    Text(n.body, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp))
+                    OwnText(n.body, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp))
                 }
                 Spacer(Modifier.height(14.dp))
                 Text("— ${n.author}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -178,7 +179,7 @@ private fun NoticeCard(n: SocialNotice, compact: Boolean, onClick: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(if (n.pinned) scheme.tertiary.copy(alpha = 0.10f) else Color.Transparent).padding(16.dp)) {
             NoticeBadges(n)
             Spacer(Modifier.height(8.dp))
-            Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            OwnText(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(
                 n.body,
@@ -214,7 +215,7 @@ fun ReviewsScreen() {
                                 Text(r.date, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                                 Spacer(Modifier.height(10.dp))
                                 SelectionContainer {
-                                    Text(r.comment, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 30.sp))
+                                    OwnText(r.comment, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 30.sp))
                                 }
                                 Spacer(Modifier.height(14.dp))
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
@@ -364,7 +365,7 @@ private fun NotificationRow(n: SocialNotification, read: Boolean, onDelete: () -
                 }
                 if (n.body.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
-                    Text(n.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    OwnText(n.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(ChatFormat.ago(n.createdAt), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)

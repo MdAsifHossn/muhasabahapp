@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.dashboard
 
+import com.muhasabah.app.ui.common.fitText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +37,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,7 +47,7 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -293,12 +294,12 @@ private fun AmalnamaForm(data: AmalnamaDay, waiting: Boolean = false, onSaved: (
         if (!readOnly) {
             Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { save("draft") }, enabled = pending == null, modifier = Modifier.weight(1f).height(50.dp)) {
-                        if (pending == "draft") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("খসড়া রাখুন")
+                    OutlinedButton(onClick = { save("draft") }, enabled = pending == null, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
+                        if (pending == "draft") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("খসড়া রাখুন", style = fitText(MaterialTheme.typography.labelLarge), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
-                    Button(onClick = { save("submit") }, enabled = pending == null, modifier = Modifier.weight(1.4f).height(50.dp)) {
+                    Button(onClick = { save("submit") }, enabled = pending == null, modifier = Modifier.weight(1.4f).heightIn(min = 50.dp)) {
                         if (pending == "submit") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                        else Text(if (data.status == "SUBMITTED") "সংশোধন জমা দিন" else "আমলনামা জমা দিন")
+                        else Text(if (data.status == "SUBMITTED") "সংশোধন জমা দিন" else "আমলনামা জমা দিন", style = fitText(MaterialTheme.typography.labelLarge), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
@@ -547,7 +548,8 @@ private fun BookDialog(books: List<String>, options: List<String>, color: Color,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (all.isEmpty()) Text("আপনার তালিকায় এখনো কোনো বই নেই। নিচে নাম লিখে যোগ করুন।", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                // Shrinks first on a short screen or with the keyboard open, so the "new book" box stays visible.
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                     all.forEach { title ->
                         val on = bookKey(title) in picked
                         Row(
@@ -584,7 +586,7 @@ private fun BookDialog(books: List<String>, options: List<String>, color: Color,
 @Composable
 private fun ItemTitle(item: DailyFormItem, modifier: Modifier) {
     Column(modifier) {
-        Text(item.titleBn, style = MaterialTheme.typography.bodyLarge)
+        com.muhasabah.app.ui.common.OwnText(item.titleBn, style = MaterialTheme.typography.bodyLarge)
         val extra = listOfNotNull(
             item.dayLabel,
             item.description?.takeIf { it.isNotBlank() },

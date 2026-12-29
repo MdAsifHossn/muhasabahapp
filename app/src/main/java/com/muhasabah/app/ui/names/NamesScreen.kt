@@ -14,11 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Lang
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,15 +82,15 @@ private fun NameCard(name: AllahName, expanded: Boolean, onClick: () -> Unit) {
                 NumberBadge(name.id)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name.bangla, style = MaterialTheme.typography.titleMedium)
-                    Text(name.meaning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OwnText(name.bangla, style = MaterialTheme.typography.titleMedium)
+                    OwnText(name.meaning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(name.arabic, style = ArabicStyle.copy(fontSize = 24.sp, lineHeight = 36.sp), color = MaterialTheme.colorScheme.primary)
+                OwnText(name.arabic, style = ArabicStyle.copy(fontSize = 24.sp, lineHeight = 36.sp), color = MaterialTheme.colorScheme.primary)
             }
             if (expanded) {
-                if (name.explanation.isNotBlank()) Text(name.explanation, style = MaterialTheme.typography.bodyMedium)
+                if (name.explanation.isNotBlank()) com.muhasabah.app.ui.common.OwnText(name.explanation, style = MaterialTheme.typography.bodyMedium)
                 if (name.reflection.isNotBlank()) {
-                    Text("আমলের শিক্ষা: ${name.reflection}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    OwnText("${Lang.t("আমলের শিক্ষা:")} ${name.reflection}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 name.evidence?.label?.takeIf { it.isNotBlank() }?.let {
                     Text("দলিল: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

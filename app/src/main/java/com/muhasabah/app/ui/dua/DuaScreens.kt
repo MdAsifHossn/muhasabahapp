@@ -15,11 +15,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Lang
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -79,7 +81,7 @@ fun DuaBooksScreen(onOpen: (Int) -> Unit, onOpenChapter: (String) -> Unit) {
                                     Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(book.title, style = MaterialTheme.typography.titleMedium)
+                                        OwnText(book.title, style = MaterialTheme.typography.titleMedium)
                                         Text(
                                             "${bn(book.chapterCount)} পরিচ্ছেদ · ${bn(book.duaCount)} দোয়া",
                                             style = MaterialTheme.typography.bodySmall,
@@ -109,7 +111,7 @@ private fun ChapterRow(chapter: DuaChapter, onClick: () -> Unit) {
             NumberBadge(chapter.number.coerceAtLeast(0))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(chapter.title, style = MaterialTheme.typography.titleSmall)
+                com.muhasabah.app.ui.common.OwnText(chapter.title, style = MaterialTheme.typography.titleSmall)
                 Text("${bn(chapter.duas.size)}টি দোয়া", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -120,7 +122,7 @@ private fun ChapterRow(chapter: DuaChapter, onClick: () -> Unit) {
 fun DuaChaptersScreen(bookId: Int, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val catalog = app().catalog
     val loader = rememberLoader(bookId) { catalog.duas().let { c -> c.books.first { it.id == bookId } to c.chapters.filter { it.bookId == bookId } } }
-    val title = (loader.state as? Load.Ready)?.value?.first?.title ?: "দোয়া"
+    val title = (loader.state as? Load.Ready)?.value?.first?.title?.let(Lang::own) ?: "দোয়া"
     Scaffold(topBar = { AppTopBar(title, onBack = onBack) }) { padding ->
         Box(Modifier.padding(padding)) {
             LoadContent(loader) { (_, chapters) ->
@@ -137,7 +139,7 @@ fun DuaChapterScreen(chapterId: String, onBack: () -> Unit) {
     val catalog = app().catalog
     val loader = rememberLoader(chapterId) { catalog.duas().let { c -> c.chapters.first { it.id == chapterId } to c.books.firstOrNull { b -> b.id == c.chapters.first { it.id == chapterId }.bookId } } }
     val ready = (loader.state as? Load.Ready)?.value
-    Scaffold(topBar = { AppTopBar(ready?.first?.title ?: "দোয়া", subtitle = ready?.second?.title, onBack = onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(ready?.first?.title?.let(Lang::own) ?: "দোয়া", subtitle = ready?.second?.title?.let(Lang::own), onBack = onBack) }) { padding ->
         Box(Modifier.padding(padding)) {
             LoadContent(loader) { (chapter, _) ->
                 LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -152,21 +154,21 @@ fun DuaChapterScreen(chapterId: String, onBack: () -> Unit) {
 private fun DuaCard(dua: Dua) {
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (dua.title.isNotBlank()) Text(dua.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            if (dua.title.isNotBlank()) com.muhasabah.app.ui.common.OwnText(dua.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             dua.segments.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (s.introduction.isNotBlank()) Text(s.introduction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.introduction.isNotBlank()) OwnText(s.introduction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (s.arabic.isNotBlank()) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Text(s.arabic, style = ArabicStyle, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                        OwnText(s.arabic, style = ArabicStyle, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                     }
                 }
                 if (s.pronunciation.isNotBlank()) {
-                    Text("উচ্চারণ: ${s.pronunciation}", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
+                    OwnText("${Lang.t("উচ্চারণ:")} ${s.pronunciation}", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
                 }
-                if (s.meaning.isNotBlank()) Text(s.meaning, style = MaterialTheme.typography.bodyLarge)
-                if (s.note.isNotBlank()) Text(s.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (s.reference.isNotBlank()) Text(s.reference, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (s.meaning.isNotBlank()) OwnText(s.meaning, style = MaterialTheme.typography.bodyLarge)
+                if (s.note.isNotBlank()) OwnText(s.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.reference.isNotBlank()) com.muhasabah.app.ui.common.OwnText(s.reference, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

@@ -25,6 +25,7 @@ class MuhasabahApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.muhasabah.app.ui.common.Lang.init(this)
         http = buildHttpClient(this)
         site = com.muhasabah.app.data.site.SiteBridge(http)
         site.store = com.muhasabah.app.data.site.PageStore(cacheDir)

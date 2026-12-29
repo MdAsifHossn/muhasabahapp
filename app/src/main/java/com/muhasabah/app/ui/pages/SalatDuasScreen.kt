@@ -33,12 +33,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Lang
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -140,7 +142,7 @@ private fun SalatContent(data: SalatDuaData) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { pagesCopy(context, fullGuide(data.duas), "নামাজের সকল দু'আ ও অর্থ কপি করা হয়েছে") }) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -199,17 +201,17 @@ private fun DuaCard(d: SalatDua, onClick: () -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(d.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(d.location, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    com.muhasabah.app.ui.common.OwnText(d.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    com.muhasabah.app.ui.common.OwnText(d.location, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(d.arabic, style = ArabicStyle.copy(fontSize = 22.sp, lineHeight = 42.sp), color = tone, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                OwnText(d.arabic, style = ArabicStyle.copy(fontSize = 22.sp, lineHeight = 42.sp), color = tone, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
             }
-            Text(d.meaning, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            OwnText(d.meaning, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(d.reference, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                com.muhasabah.app.ui.common.OwnText(d.reference, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("পড়ুন", style = MaterialTheme.typography.labelMedium, color = tone, fontWeight = FontWeight.SemiBold)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = tone, modifier = Modifier.size(16.dp))
             }
@@ -225,20 +227,20 @@ private fun DuaSheet(dua: SalatDua, hasPrev: Boolean, hasNext: Boolean, onPrev: 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column {
-                Text("${bn(dua.step)}. ${dua.title}", style = MaterialTheme.typography.titleLarge)
-                Text("${dua.stage} · ${dua.location}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.muhasabah.app.ui.common.OwnText("${bn(dua.step)}. ${dua.title}", style = MaterialTheme.typography.titleLarge)
+                com.muhasabah.app.ui.common.OwnText("${dua.stage} · ${dua.location}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.fillMaxWidth().background(tone.copy(alpha = 0.1f), MaterialTheme.shapes.large).padding(16.dp)) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text(dua.arabic, style = ArabicStyle.copy(fontSize = 28.sp, lineHeight = 56.sp), color = tone, modifier = Modifier.fillMaxWidth())
+                    OwnText(dua.arabic, style = ArabicStyle.copy(fontSize = 28.sp, lineHeight = 56.sp), color = tone, modifier = Modifier.fillMaxWidth())
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("বাংলা অর্থ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                Text(dua.meaning, style = MaterialTheme.typography.bodyLarge)
+                OwnText(dua.meaning, style = MaterialTheme.typography.bodyLarge)
             }
             dua.note?.takeIf { it.isNotBlank() }?.let {
-                Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium).padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OwnText(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium).padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("দলিল:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)

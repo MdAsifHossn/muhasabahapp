@@ -14,11 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,7 +66,7 @@ fun MeBookmarksScreen() {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                MeBadge(bn(item.number), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                                MeBadge(bn(com.muhasabah.app.data.hadithNumberText(item.number)), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
                                 Spacer(Modifier.width(8.dp))
                                 Text(names[item.book] ?: item.book, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                             }

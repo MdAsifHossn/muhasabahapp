@@ -6,7 +6,9 @@
   "scripts": {
     "assets": "node resources/make-assets.mjs",
     "export-data": "cd ../muhasabah && node_modules/.bin/tsx --tsconfig tsconfig.json ../muhasabahapp/tools/export-data.ts",
-    "export-quran": "node tools/export-quran.mjs --tafsir=166",
+    "export-quran": "node tools/export-quran.mjs --tafsir=164,166",
+    "export-keep": "node tools/export-keep.mjs",
+    "export-tafsir-extra": "node tools/export-tafsir-extra.mjs",
     "release": "node tools/make-release.mjs"
   },
   "devDependencies": {

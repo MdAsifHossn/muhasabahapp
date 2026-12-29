@@ -55,17 +55,42 @@ val QuranReciters = listOf(
     QuranReciterInfo("ar.minshawi", "মুহাম্মাদ সিদ্দীক আল-মিনশাভী"),
 )
 
-data class QuranTafsirOption(val id: Int, val label: String, val fullName: String)
+/** [grouped]: the book explains several ayahs together under the first one. [arabic]: the text is Arabic. */
+data class QuranTafsirOption(
+    val id: Int,
+    val label: String,
+    val fullName: String,
+    val source: String = "সূত্র: Quran.com",
+    /** One line about the book, shown in the list of books. */
+    val about: String = "",
+    val grouped: Boolean = false,
+    val arabic: Boolean = false,
+    /** Who wrote it, when the name of the book does not say so. */
+    val by: String = "",
+) {
+    /** Book and writer, shown with the text. */
+    val credit: String get() = if (by.isBlank()) fullName else "$fullName • $by"
+}
 
 val QuranTafsirOptions = listOf(
-    QuranTafsirOption(164, "ইবনে কাসীর", "তাফসীর ইবনে কাসীর"),
-    QuranTafsirOption(166, "আবু বকর জাকারিয়া", "তাফসীর আবু বকর জাকারিয়া"),
-    QuranTafsirOption(165, "আহসানুল বায়ান", "তাফসীর আহসানুল বায়ান"),
+    QuranTafsirOption(267, "সংক্ষিপ্ত", "সংক্ষিপ্ত তাফসীর (আল-মুখতাসার)", about = "বাংলা, প্রতিটি আয়াতের", by = "মারকাযু তাফসীর, রিয়াদ", source = "সূত্র: QuranEnc.com, সংস্করণ ১.০.০"),
+    QuranTafsirOption(164, "ইবনে কাসীর", "তাফসীর ইবনে কাসীর", about = "বাংলা, বিস্তারিত", by = "হাফেয ইবনে কাসীর (রহ.)", grouped = true),
+    QuranTafsirOption(514, "নাসাফী (আরবি)", "তাফসীরে নাসাফী • ইমাম নাসাফী", about = "আরবি", source = "সূত্র: মাদারিকুত তানযীল, qul.tarteel.ai", arabic = true),
+    QuranTafsirOption(168, "মাআরিফুল কুরআন (ইংরেজি)", "মাআরিফুল কুরআন • মুফতী শফী", about = "ইংরেজি, প্রথমবার নেট লাগবে", grouped = true),
+    QuranTafsirOption(166, "আবু বকর জাকারিয়া", "তাফসীর আবু বকর জাকারিয়া", about = "বাংলা", by = "ড. আবু বকর মুহাম্মাদ যাকারিয়া"),
+    QuranTafsirOption(165, "আহসানুল বায়ান", "তাফসীর আহসানুল বায়ান", about = "বাংলা, নেট লাগবে", by = "মাওলানা সালাহুদ্দীন ইউসুফ"),
 )
 
 /** GET /api/quran/tafsir?surah=&ayah=&id= */
 @Serializable
-data class QuranTafsir(val surah: Int = 0, val ayah: Int = 0, val tafsirId: Int = 0, val tafsirName: String = "", val text: String = "")
+data class QuranTafsir(val surah: Int = 0, val ayah: Int = 0, val tafsirId: Int = 0, val tafsirName: String = "", val text: String = "",
+    /** Shown above the text, e.g. which ayahs it covers together. */
+    val note: String = "",
+    /** The short tafsir, added when the book itself has no commentary on this ayah. */
+    val extra: String = "",
+    /** The ayah of this surah the text is written under, when it covers several (0 = this ayah). */
+    val from: Int = 0,
+)
 
 /** Reading preferences (website: quran.prefs.v4). */
 @Serializable
@@ -86,6 +111,8 @@ data class QuranReadPrefs(
     val tajweed: Boolean = true,
     /** Bangla translation id (QuranTranslations). */
     val translation: String = "bn.bengali",
+    /** Show the tafsir under every ayah instead of only in the sheet. */
+    val inlineTafsir: Boolean = false,
 ) {
     val validReciter: String get() = if (QuranReciters.any { it.id == reciter }) reciter else QuranReciters[0].id
 

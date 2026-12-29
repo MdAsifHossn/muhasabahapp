@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -125,7 +125,8 @@ private fun BarButton(item: BarItem, active: Boolean, modifier: Modifier, onClic
             Text(
                 item.label,
                 color = content,
-                style = MaterialTheme.typography.labelSmall,
+                // Five labels share a narrow bar: very large system text is held back here so no name is cut.
+                style = fitText(MaterialTheme.typography.labelSmall, max = 1.1f),
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,

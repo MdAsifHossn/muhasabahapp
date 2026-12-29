@@ -37,11 +37,15 @@ site's pages use and calls the site's own server actions (see `data/site/`).
 - `ui/common/` — `Components.kt`, `Loading.kt` (`rememberLoader`, `LoadContent`), `Nav.kt` (`nav()`, `SiteLink`),
   `Design.kt` (design system: `AppCard` 3D card, `HeroCard`, `HeroButton`, `QuickTile`/`TileGrid`, `StatPill`,
   `SectionTitle`, `Modifier.bounceClick`), `BottomBar.kt` (floating tab bar).
+- English version: code and data stay Bangla; `ui/common/Lang.kt` translates when shown (`Text`/`Icon` from `ui.common`, `Lang.t()`; people's own words use `OwnText`).
+  **Only the app's own words** (buttons, menus, settings, messages) are English. Quran translation, tafsir, hadith, dua, amal names and the printed amalnama are Bangla in both languages (owner's decision).
+  Dictionary `assets/i18n/en.json` (hand-kept; new UI texts need an entry); names that must stay Bangla: `assets/i18n/keep.json`, regenerate with `npm run export-keep`.
+  `node tools/i18n-extract.mjs` lists texts without English.
 - `ui/theme/` — `Theme.kt` (Material schemes, status-bar icons), `Palette.kt` (`palette.*` hero/gold/status colours per
   light/dark, `heroBrush`, `Color.tuned()`). **Never hard-code `Color(0x…)` in screens** — use these or `colorScheme`.
-- `data/quran/` — offline Quran: `QuranBundle` (all 114 surahs from `assets/quran/text`, tafsir 166 bundled),
+- `data/quran/` — offline Quran: `QuranBundle` (all 114 surahs from `assets/quran/text`, tafsir 267 short/default, 164, 166, 514 bundled; 164 and 168 group ayahs, `QuranTafsirStore.get` finds the passage and fills gaps from 267),
   `QuranAudioCache` (media3 SimpleCache, kept), `QuranTafsirStore`, `QuranDownloads` (WorkManager downloads).
-  Downloads screen: route `quran/downloads` (site path `/dashboard/offline`). Regenerate text: `npm run export-quran`.
+  Downloads screen: route `quran/downloads` (site path `/dashboard/offline`). Regenerate text: `npm run export-quran`; tafsir 267/514: `npm run export-tafsir-extra`.
   The IndoPak Nastaleeq font may NOT be bundled (QuranWBW licence) — downloaded on first use; Scheherazade New (OFL) is bundled.
 - `push/` — `PushSetup` (FCM topic `all`, tag `MuhasabahPush`), messaging service, `PrayerAlarms` (local
   waqt / forbidden-time reminders, rules from the site's `src/lib/forbidden-times.ts`; re-armed on boot).

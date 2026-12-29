@@ -51,7 +51,7 @@ class MuhasabahMessagingService : FirebaseMessagingService() {
         val notification = NotificationCompat.Builder(this, PushSetup.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(ContextCompat.getColor(this, R.color.brand_teal))
-            .setContentTitle(title)
+            .setContentTitle(com.muhasabah.app.ui.common.Lang.t(title))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

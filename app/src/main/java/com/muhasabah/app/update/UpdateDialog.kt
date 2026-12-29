@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +84,7 @@ fun UpdateDialog(release: AppUpdater.Release, forced: Boolean = release.required
         icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
         title = { Text(if (forced) "আপডেট করা দরকার" else "নতুন আপডেট এসেছে") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "সংস্করণ ${release.versionName.ifBlank { release.versionCode.toString() }} (এখন আছে ${AppUpdater.currentName})",
                     style = MaterialTheme.typography.bodyMedium,

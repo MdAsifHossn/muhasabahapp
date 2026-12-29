@@ -179,15 +179,15 @@ object AmalSheetPdf {
             tx = r.right + 8f
         }
         bold.color = BRAND; bold.textSize = 15f
-        c.drawText("আমলনামা", tx, M + 13f, bold)
+        c.put("আমলনামা", tx, M + 13f, bold)
         text.color = MUTED; text.textSize = 8f
         val tagline = "প্রতিদিনের আমলের হিসাব"
-        c.drawText(tagline, tx, M + 24f, text)
+        c.put(tagline, tx, M + 24f, text)
         /** A label and the line to write on after it. */
         fun penLine(label: String, x: Float, y: Float, until: Float) {
             bold.color = INK; bold.textSize = 10f
-            c.drawText(label, x, y, bold)
-            c.drawLine(x + bold.measureText(label) + 5f, y + 2f, until, y + 2f, line)
+            c.put(label, x, y, bold)
+            c.drawLine(x + bold.widthOf(label) + 5f, y + 2f, until, y + 2f, line)
         }
         if (blank) {
             val mid = W - M - 128f
@@ -196,18 +196,18 @@ object AmalSheetPdf {
             penLine("নাম:", M, M + 50f, W / 2f - 8f)
             penLine(relation.first + ":", W / 2f + 4f, M + 50f, W - M)
         }
-        val leftEnd = maxOf(tx + bold.measureText("আমলনামা"), tx + text.measureText(tagline))
+        val leftEnd = maxOf(tx + bold.widthOf("আমলনামা"), tx + text.widthOf(tagline))
         val period = "${dateLabel(start)} — ${dateLabel(end)}"
         bold.color = INK; bold.textSize = 10f
-        var rightStart = W - M - bold.measureText(period)
-        if (!blank) c.drawText(period, rightStart, M + 12f, bold)
+        var rightStart = W - M - bold.widthOf(period)
+        if (!blank) c.put(period, rightStart, M + 12f, bold)
         // The real streak today (not only these printed days): no frame, just the count.
         if (!blank) grid.streak?.let { st ->
             val name = com.muhasabah.app.ui.common.shortStreakName(st.label.ifBlank { "তাকবীরে উলা" })
             val s = "$name: টানা ${bn(st.current)} দিন  •  সর্বোচ্চ ${bn(st.best)} দিন"
             bold.textSize = 9f
-            val sx = W - M - bold.measureText(s)
-            c.drawText(s, sx, M + 24f, bold)
+            val sx = W - M - bold.widthOf(s)
+            c.put(s, sx, M + 24f, bold)
             rightStart = minOf(rightStart, sx)
         }
 
@@ -216,11 +216,11 @@ object AmalSheetPdf {
         val midEnd = rightStart - 12f
         fun field(label: String, value: String, y: Float) {
             bold.color = INK; bold.textSize = 9.5f
-            c.drawText(label, midX, y, bold)
-            val vx = midX + bold.measureText(label) + 5f
+            c.put(label, midX, y, bold)
+            val vx = midX + bold.widthOf(label) + 5f
             if (value.isNotBlank()) {
                 text.color = INK; text.textSize = 10f
-                c.drawText(TextUtils.ellipsize(value, text, midEnd - vx, TextUtils.TruncateAt.END).toString(), vx, y, text)
+                c.put(TextUtils.ellipsize(value, text, midEnd - vx, TextUtils.TruncateAt.END).toString(), vx, y, text)
             }
         }
         if (!blank) {
@@ -250,10 +250,10 @@ object AmalSheetPdf {
         fun centered(s: String, x: Float, y: Float, w: Float, h: Float, p: TextPaint) {
             // Too wide for a narrow day box (30-day sheet, "১২০", "৭০০"): shrink the text to fit instead of dropping it.
             val size = p.textSize
-            val need = p.measureText(s)
+            val need = p.widthOf(s)
             if (need > w - 2f) p.textSize = (size * (w - 2f) / need).coerceAtLeast(4f)
             val fit = TextUtils.ellipsize(s, p, w - 1f, TextUtils.TruncateAt.END).toString()
-            c.drawText(fit, x + (w - p.measureText(fit)) / 2, y + h / 2 + p.textSize * 0.36f, p)
+            c.put(fit, x + (w - p.widthOf(fit)) / 2, y + h / 2 + p.textSize * 0.36f, p)
             p.textSize = size
         }
 
@@ -263,7 +263,7 @@ object AmalSheetPdf {
         centered("ক্র.", x0, top, serialW, headH, bold)
         cell(x0 + serialW, top, nameW, headH, BRAND_SOFT)
         bold.textSize = 10.5f
-        c.drawText("আমল", x0 + serialW + 6f, top + headH / 2 + 3.5f, bold)
+        c.put("আমল", x0 + serialW + 6f, top + headH / 2 + 3.5f, bold)
         val colIndex = grid.columns.withIndex().associate { (i, col) -> col.key to i }
         dates.forEachIndexed { i, d ->
             val x = x0 + serialW + nameW + i * dayW
@@ -302,7 +302,7 @@ object AmalSheetPdf {
             // Shrink a little (to 85 %) to stay on one line before wrapping.
             namePaint.textSize = fontRow
             val room = nameW - 10f
-            val need = namePaint.measureText(label)
+            val need = namePaint.widthOf(label)
             if (need > room) namePaint.textSize = (fontRow * room / need).coerceAtLeast(fontRow * 0.85f)
             val layout = StaticLayout.Builder.obtain(label, 0, label.length, namePaint, room.toInt())
                 .setMaxLines(if (rowH >= 20f) 2 else 1).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -363,7 +363,7 @@ object AmalSheetPdf {
         // No frames around them: one title on the left, the books on the right.
         val split = M + (W - 2 * M) * 0.5f
         bold.color = INK; bold.textSize = 10f
-        c.drawText("উস্তাদজির মন্তব্য ও স্বাক্ষর:", M, ny + 13f, bold)
+        c.put("উস্তাদজির মন্তব্য ও স্বাক্ষর:", M, ny + 13f, bold)
         if (books.isEmpty()) {
             // Nothing to list: lines to write the names on.
             penLine("দ্বীনি বই:", split + 8f, ny + 13f, W - M)
@@ -373,23 +373,23 @@ object AmalSheetPdf {
         if (books.isNotEmpty()) {
             val all = books.distinct()
             val bx = split + 8f
-            c.drawText("দ্বীনি বই:", bx, ny + 13f, bold)
+            c.put("দ্বীনি বই:", bx, ny + 13f, bold)
             // As many names as fit in the box (two lines); the rest are left out so it stays on one page.
             text.color = INK; text.textSize = 8.5f
-            val firstX = bx + bold.measureText("দ্বীনি বই:") + 5f
+            val firstX = bx + bold.widthOf("দ্বীনি বই:") + 5f
             val rooms = listOf(W - M - firstX, W - M - bx)
             val lines = mutableListOf("")
             var shown = 0
             for (b in all) {
                 val cur = lines.last()
                 val piece = if (cur.isEmpty()) b else "$cur, $b"
-                if (text.measureText(piece) <= rooms[lines.size - 1]) { lines[lines.size - 1] = piece; shown++ }
-                else if (lines.size < 2 && text.measureText(b) <= rooms[1]) { lines.add(b); shown++ }
+                if (text.widthOf(piece) <= rooms[lines.size - 1]) { lines[lines.size - 1] = piece; shown++ }
+                else if (lines.size < 2 && text.widthOf(b) <= rooms[1]) { lines.add(b); shown++ }
                 else break
             }
             if (shown == 0) { lines[0] = TextUtils.ellipsize(all[0], text, rooms[0], TextUtils.TruncateAt.END).toString(); shown = 1 }
-            lines.forEachIndexed { i, l -> c.drawText(l, if (i == 0) firstX else bx, ny + 13f + 12f * i, text) }
-            if (shown < all.size) { text.color = MUTED; c.drawText("আরও " + bn(all.size - shown) + "টি", W - M - 40f, ny + noteH - 5f, text) }
+            lines.forEachIndexed { i, l -> c.put(l, if (i == 0) firstX else bx, ny + 13f + 12f * i, text) }
+            if (shown < all.size) { text.color = MUTED; c.put("আরও " + bn(all.size - shown) + "টি", W - M - 40f, ny + noteH - 5f, text) }
         }
     }
 }

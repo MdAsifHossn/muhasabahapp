@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.dashboard
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,13 +50,13 @@ import androidx.compose.material.icons.rounded.SupervisorAccount
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -178,7 +179,7 @@ private fun HubTopBar(user: SessionUser, onBell: () -> Unit, onMenu: () -> Unit,
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("আমলনামা", style = MaterialTheme.typography.titleLarge)
+            Text("আমলনামা", style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize))
             Text(user.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         com.muhasabah.app.ui.common.MessagesButton(onMessages)
@@ -254,7 +255,7 @@ private fun StatRow(home: DashboardHome) {
     val p = palette
     val accents = listOf(p.orange.tuned(), MaterialTheme.colorScheme.primary, p.info.tuned(), p.success.tuned())
     val pills = buildList {
-        home.stats.take(4).forEachIndexed { i, s -> add(Triple(s.value, SHORT_LABELS[s.label] ?: s.label, accents[i % accents.size])) }
+        home.stats.take(4).forEachIndexed { i, s -> add(Triple(s.value, if (com.muhasabah.app.ui.common.Lang.english && s.label == "জমা দেওয়া দিন") "Submitted" else SHORT_LABELS[s.label] ?: s.label, accents[i % accents.size])) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         pills.forEach { (value, label, accent) -> StatPill(value, label, Modifier.weight(1f), accent) }

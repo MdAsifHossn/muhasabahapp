@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,9 +24,9 @@ import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +94,7 @@ internal fun prayerStreakName(gender: String) = if (gender == "FEMALE") "আউ�
 @Composable
 internal fun MemberDetail(info: MemberInfo, reviewer: Boolean, open: (String) -> Unit) {
     val p = palette
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    com.muhasabah.app.ui.common.SheetColumn(Modifier.padding(horizontal = 16.dp).navigationBarsPadding(), spacing = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(info.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             genderWord(info.gender)?.let {
@@ -105,10 +106,10 @@ internal fun MemberDetail(info: MemberInfo, reviewer: Boolean, open: (String) ->
         if (info.hidden) {
             Text("এই সদস্য তার আমলনামা গোপন রেখেছেন।", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // The headline: takbir-e-ula streak. Compact: badge + number on one line, small caption below.
                 StatMini(
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                     Brush.linearGradient(listOf(p.orange.copy(alpha = 0.18f), p.warning.copy(alpha = 0.08f))),
                     badge = { FlameBadge(30.dp) },
                     value = bn(info.takbirCurrent ?: 0),
@@ -118,7 +119,7 @@ internal fun MemberDetail(info: MemberInfo, reviewer: Boolean, open: (String) ->
                 )
                 val s = info.submitStreak
                 StatMini(
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                     androidx.compose.ui.graphics.SolidColor(p.success.tuned().copy(alpha = 0.10f)),
                     badge = { IconBadge(Icons.Rounded.EventAvailable, p.success.tuned(), size = 30.dp, iconSize = 18.dp) },
                     value = if (s == null) "—" else bn(s) + if (s >= 7) "+" else "",
@@ -162,7 +163,7 @@ private fun StatMini(modifier: Modifier, bg: androidx.compose.ui.graphics.Brush,
                 Text(value, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = color)
                 Text(unit, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
             }
-            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -192,7 +193,7 @@ internal fun MemberCounts(members: List<StaffBoardMember>, show: BoardShow, onSh
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(bn(t.third), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = color)
-                Text(t.second, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) color else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(t.second, style = com.muhasabah.app.ui.common.fitText(MaterialTheme.typography.labelMedium, max = 1.1f), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) color else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }

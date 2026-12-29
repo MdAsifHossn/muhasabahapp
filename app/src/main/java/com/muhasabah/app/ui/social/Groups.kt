@@ -45,7 +45,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +54,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -346,7 +346,7 @@ private fun CreateGroupSheet(site: SiteBridge, onDismiss: () -> Unit, onCreated:
                     }
                 },
                 enabled = !pending && name.trim().length >= 2,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 shape = RoundedCornerShape(10.dp),
             ) {
                 if (pending) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(8.dp)) }
@@ -529,7 +529,7 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                         }
                     },
                     enabled = busy == null,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(18.dp))
@@ -545,7 +545,7 @@ private fun GroupInfoSheet(site: SiteBridge, detail: SocialGroupDetail, onDismis
                         },
                         enabled = busy == null,
                         colors = ButtonDefaults.buttonColors(containerColor = scheme.errorContainer, contentColor = scheme.error),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(10.dp),
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, null, Modifier.size(18.dp))

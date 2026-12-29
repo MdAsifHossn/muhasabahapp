@@ -1,5 +1,6 @@
 package com.muhasabah.app.ui.quran
 
+import androidx.compose.ui.unit.sp
 import com.muhasabah.app.ui.common.appear
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -38,7 +39,7 @@ import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +48,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -165,7 +166,7 @@ fun SurahListScreen(onOpen: (Int) -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("আল-কুরআনুল কারীম", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        Text("আল-কুরআনুল কারীম", style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize))
                         Text("১১৪টি সূরা • ৩০ পারা • বাংলা অর্থসহ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
@@ -391,13 +392,14 @@ private fun SurahRow(surah: Surah, favourite: Boolean, onFavourite: () -> Unit, 
             Column(Modifier.weight(1f)) {
                 Text(surah.shortBangla(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${surah.banglaMeaning} • ${bn(surah.numberOfAyahs)} আয়াত • ${if (surah.revelationType == "Meccan") "মাক্কী" else "মাদানী"}",
+                    "${com.muhasabah.app.ui.common.Lang.own(surah.banglaMeaning)} • ${bn(surah.numberOfAyahs)} আয়াত • ${if (surah.revelationType == "Meccan") "মাক্কী" else "মাদানী"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             Text(
                 surah.arabicShort(),
                 style = quranTextStyle("uthmani", 22).copy(lineHeight = TextUnit.Unspecified),

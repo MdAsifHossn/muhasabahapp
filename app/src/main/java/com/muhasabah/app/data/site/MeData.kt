@@ -463,7 +463,7 @@ object MeSettings {
 
 /** Same shape as the website's HadithBookmark. */
 @Serializable
-data class MeHadithBookmark(val book: String, val section: Int, val number: Int, val preview: String = "", val savedAt: Long = 0)
+data class MeHadithBookmark(val book: String, val section: Int, val number: Double, val preview: String = "", val savedAt: Long = 0)
 
 /**
  * Bookmarked hadiths, SharedPreferences "hadith" key "bookmarks" (JSON list, newest first, max 500).
@@ -483,11 +483,11 @@ object MeHadithBookmarks {
         return s.asStateFlow()
     }
 
-    fun isSaved(context: Context, book: String, number: Int) = all(context).value.any { it.book == book && it.number == number }
+    fun isSaved(context: Context, book: String, number: Double) = all(context).value.any { it.book == book && it.number == number }
 
     /** Adds or removes; returns true when it is now saved. */
     @Synchronized
-    fun toggle(context: Context, book: String, section: Int, number: Int, preview: String): Boolean {
+    fun toggle(context: Context, book: String, section: Int, number: Double, preview: String): Boolean {
         val current = all(context).value
         val exists = current.any { it.book == book && it.number == number }
         val next = if (exists) current.filterNot { it.book == book && it.number == number }

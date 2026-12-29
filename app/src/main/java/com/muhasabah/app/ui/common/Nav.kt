@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -88,5 +88,5 @@ fun LoginNeededView(modifier: Modifier = Modifier) {
 @Composable
 fun rememberToast(): (String) -> Unit {
     val context = LocalContext.current
-    return { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+    return { msg -> Toast.makeText(context, Lang.t(msg), Toast.LENGTH_SHORT).show() }
 }

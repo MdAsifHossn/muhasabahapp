@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -37,7 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +89,37 @@ private fun eventColor(e: HijriEvent): Color = when (e) {
     HijriEvent.MON_THU -> palette.neutral
 }
 
+/** Bangla calendar dates, so the three dates of a day are not mixed up. */
+private val BanglaColor: Color @Composable get() = categoryColor("SALAH")
+
+/** Dark disc = new moon, yellow disc = full moon. */
+@Composable
+private fun MoonMark(full: Boolean, size: androidx.compose.ui.unit.Dp, ring: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    // Always yellow: the themes' own "gold" can be blue.
+    val yellow = androidx.compose.ui.graphics.lerp(Color.Yellow, JumuahColor, 0.35f)
+    Box(Modifier.size(size).background(if (full) yellow else MaterialTheme.colorScheme.scrim, CircleShape).border(1.dp, if (full) JumuahColor else ring, CircleShape))
+}
+
+/** Under a month: on which days the moon is new and full. */
+@Composable
+private fun MoonLines(month: HijriMonth, onSelect: (HijriDay) -> Unit) {
+    Column(Modifier.padding(top = 8.dp)) {
+        month.days.forEach { d ->
+            val moon = d.moon ?: return@forEach
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onSelect(d) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                MoonMark(moon.full, 13.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(moon.label, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${HijriCalendar.WEEKDAYS_BN[d.weekday]}, ${HijriCalendar.formatGregorian(d.date)}",
+                    Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 private val JumuahColor: Color @Composable get() = categoryColor("JUMUAH")
 
 private class CalendarData(val year: Int, val months: List<HijriMonth>)
@@ -123,6 +154,7 @@ fun HijriCalendarScreen(initialYear: Int?, initialView: String?, initialMonth: I
                             month = month,
                             monthView = monthView,
                             gregorianLabel = data.months.getOrNull(month - 1)?.gregorianLabel,
+                            banglaLabel = data.months.getOrNull(month - 1)?.banglaLabel,
                             showToday = !monthView || year != todayH.y || month != todayH.m,
                             todayLabel = if (!monthView && year == todayH.y) "চলতি মাস" else "আজ",
                             onPrev = {
@@ -146,7 +178,7 @@ fun HijriCalendarScreen(initialYear: Int?, initialView: String?, initialMonth: I
                         if (monthView) {
                             val m = data.months.getOrNull(month - 1)
                             if (m != null) {
-                                item { SectionCard { MonthGrid(m, today, large = true) { selected = it } } }
+                                item { SectionCard { Column { MonthGrid(m, today, large = true) { selected = it }; MoonLines(m) { selected = it } } } }
                                 val events = m.days.filter { it.major != null }
                                 if (events.isNotEmpty()) item { MonthEvents(events) { selected = it } }
                             }
@@ -165,7 +197,7 @@ fun HijriCalendarScreen(initialYear: Int?, initialView: String?, initialMonth: I
                         ) {
                             Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             Text(
-                                "তারিখগুলো উম্মুল কুরা হিসাব থেকে বাংলাদেশের চাঁদ দেখার সাথে মিলিয়ে (এক দিন পিছিয়ে) দেখানো হয়েছে। চাঁদ দেখার ওপর নির্ভর করে এক দিন কম-বেশি হতে পারে।",
+                                "তারিখগুলো উম্মুল কুরা হিসাব থেকে বাংলাদেশের চাঁদ দেখার সাথে মিলিয়ে (এক দিন পিছিয়ে) দেখানো হয়েছে। চাঁদ দেখার ওপর নির্ভর করে এক দিন কম-বেশি হতে পারে। অমাবস্যা ও পূর্ণিমা চাঁদের হিসাব থেকে, বাংলাদেশের সময়ে।",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -235,6 +267,7 @@ private fun Controls(
     month: Int,
     monthView: Boolean,
     gregorianLabel: String?,
+    banglaLabel: String?,
     showToday: Boolean,
     todayLabel: String,
     onPrev: () -> Unit,
@@ -249,6 +282,7 @@ private fun Controls(
                 if (monthView) {
                     Text(HijriCalendar.MONTHS_BN[month - 1], style = MaterialTheme.typography.titleLarge)
                     Text("${bn(year)} হিজরি" + (gregorianLabel?.let { " • $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!banglaLabel.isNullOrBlank()) Text("বাংলা: $banglaLabel", style = MaterialTheme.typography.bodySmall, color = BanglaColor)
                 } else {
                     Text("${bn(year)} হিজরি", style = MaterialTheme.typography.titleLarge)
                 }
@@ -288,6 +322,7 @@ private fun YearMonthCard(month: HijriMonth, today: java.time.LocalDate, onOpenM
                     Text(HijriCalendar.MONTHS_BN[month.month - 1], style = MaterialTheme.typography.titleMedium)
                 }
                 Text("${month.gregorianLabel} • ${bn(month.days.size)} দিন", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("বাংলা: ${month.banglaLabel}", style = MaterialTheme.typography.bodySmall, color = BanglaColor)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(HijriCalendar.MONTHS_AR[month.month - 1], style = ArabicStyle.copy(fontSize = 17.sp, lineHeight = 26.sp), color = PagesGold)
@@ -303,6 +338,7 @@ private fun YearMonthCard(month: HijriMonth, today: java.time.LocalDate, onOpenM
         }
         Spacer(Modifier.height(10.dp))
         MonthGrid(month, today, large = false, onSelect = onSelect)
+        MoonLines(month, onSelect)
     }
 }
 
@@ -352,21 +388,44 @@ private fun DayCell(day: HijriDay, isToday: Boolean, large: Boolean, onClick: ()
         else -> MaterialTheme.colorScheme.onSurface
     }
     val dots = if (isToday) day.events else day.events.filter { it != major }
-    Column(
-        Modifier.fillMaxWidth().height(if (large) 68.dp else 50.dp).clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClick = onClick).padding(top = if (large) 8.dp else 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,
-    ) {
-        Text(bn(day.h.d), color = fg, fontWeight = FontWeight.SemiBold, fontSize = if (large) 18.sp else 15.sp, lineHeight = 18.sp)
-        val gText = bn(day.date.dayOfMonth) + if (large && day.date.dayOfMonth == 1) " " + HijriCalendar.GREGORIAN_MONTHS_BN[day.date.monthValue - 1].take(3) else ""
-        Text(gText, color = if (isToday) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = if (large) 10.sp else 9.sp, lineHeight = 10.sp, maxLines = 1)
-        if (large && major != null) {
-            Text(major.short, color = fg, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.fillMaxWidth().height(if (large) 82.dp else 50.dp).clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClick = onClick)) {
+        Column(
+            Modifier.fillMaxSize().padding(top = if (large) 8.dp else 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,
+        ) {
+            Text(bn(day.h.d), color = fg, fontWeight = FontWeight.SemiBold, fontSize = if (large) 18.sp else 15.sp, lineHeight = 18.sp)
+            val gColor = if (isToday) fg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+            val bColor = if (isToday) fg else BanglaColor
+            if (large) {
+                val g = day.date
+                SmallDate(bn(g.dayOfMonth), if (g.dayOfMonth == 1) HijriCalendar.GREGORIAN_MONTHS_BN[g.monthValue - 1] else null, gColor)
+                SmallDate(bn(day.bangla.d), if (day.bangla.d == 1) HijriCalendar.BANGLA_MONTHS[day.bangla.m] else null, bColor)
+            } else {
+                // English on the left, Bangla on the right.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(bn(day.date.dayOfMonth), color = gColor, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1)
+                    Text(bn(day.bangla.d), color = bColor, fontSize = 9.sp, lineHeight = 11.sp, maxLines = 1)
+                }
+            }
+            if (large && major != null) {
+                Text(major.short, color = fg, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(Modifier.padding(top = 2.dp).height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                dots.take(3).forEach { e -> Box(Modifier.size(5.dp).background(if (isToday) MaterialTheme.colorScheme.onPrimary else eventColor(e), CircleShape)) }
+            }
         }
-        Row(Modifier.padding(top = 2.dp).height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            dots.take(3).forEach { e -> Box(Modifier.size(5.dp).background(if (isToday) MaterialTheme.colorScheme.onPrimary else eventColor(e), CircleShape)) }
-        }
+        day.moon?.let { Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { MoonMark(it.full, if (large) 11.dp else 9.dp, if (isToday) fg else MaterialTheme.colorScheme.onSurfaceVariant) } }
     }
+}
+
+/** A small second date; on the first of a month with the month's name. */
+@Composable
+private fun SmallDate(day: String, month: String?, color: Color) {
+    Text(
+        if (month == null) day else "$day ${com.muhasabah.app.ui.common.Lang.t(month).let { if (com.muhasabah.app.ui.common.Lang.english) it.take(3) else it }}",
+        color = color, fontSize = if (month == null) 10.sp else 8.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -423,6 +482,16 @@ private fun LegendCard() {
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("চিহ্নের অর্থ", style = MaterialTheme.typography.titleMedium)
+            Text("বড় সংখ্যা হিজরি তারিখ। তার নিচে প্রথমটা ইংরেজি তারিখ, পরের রঙিনটা বাংলা তারিখ।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth()) {
+                listOf(false to "অমাবস্যা", true to "পূর্ণিমা").forEach { (full, label) ->
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        MoonMark(full, 11.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             val entries: List<Pair<Color, String>> = HijriCalendar.LEGEND.map { eventColor(it) to (if (it == HijriEvent.MON_THU) "সোম/বৃহঃ রোজা" else it.label) } +
                 (JumuahColor to "জুমাবার")
             entries.chunked(2).forEach { row ->
@@ -446,7 +515,7 @@ private fun LegendCard() {
 private fun DaySheet(day: HijriDay, onDismiss: () -> Unit) {
     val notes = remember(day) { HijriCalendar.dayNotes(day.h, day.weekday) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        com.muhasabah.app.ui.common.SheetColumn(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp), spacing = 14.dp) {
             Column {
                 Text("${bn(day.h.d)} ${HijriCalendar.MONTHS_BN[day.h.m - 1]}", style = MaterialTheme.typography.titleLarge)
                 Text("${HijriCalendar.WEEKDAYS_BN[day.weekday]}, ${HijriCalendar.formatGregorian(day.date)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -459,6 +528,21 @@ private fun DaySheet(day: HijriDay, onDismiss: () -> Unit) {
                     Text(HijriCalendar.formatHijri(day.h), style = MaterialTheme.typography.headlineSmall, color = palette.onHero, textAlign = TextAlign.Center)
                     Text("${HijriCalendar.WEEKDAYS_BN[day.weekday]} • ${HijriCalendar.formatGregorian(day.date)}", style = MaterialTheme.typography.bodyMedium, color = PagesHeroMuted)
                     Text("বাংলা: ${HijriCalendar.banglaDate(day.date)}", style = MaterialTheme.typography.bodyMedium, color = PagesHeroMuted)
+                }
+            }
+            day.moon?.let { moon ->
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MoonMark(moon.full, 26.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(moon.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (moon.full) "চাঁদ পুরো গোল হবে ${HijriCalendar.clock(moon.at)} মিনিটে।" else "চাঁদ একদম দেখা যাবে না, সময় ${HijriCalendar.clock(moon.at)} মিনিট।",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
             if (day.events.isNotEmpty()) {

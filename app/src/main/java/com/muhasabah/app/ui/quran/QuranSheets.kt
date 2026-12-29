@@ -1,5 +1,9 @@
 package com.muhasabah.app.ui.quran
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.muhasabah.app.data.site.QuranTafsirOption
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -49,7 +53,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -60,7 +64,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.OwnText
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -150,15 +155,17 @@ private fun SheetTitle(text: String, subtitle: String? = null) {
     }
 }
 
+/** [scroll]: the whole sheet scrolls; leave it off when the content scrolls by itself. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun QuranSheet(onDismiss: () -> Unit, skipPartial: Boolean = false, content: @Composable () -> Unit) {
+internal fun QuranSheet(onDismiss: () -> Unit, skipPartial: Boolean = false, scroll: Boolean = false, content: @Composable () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) { content() }
+        val pad = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()
+        if (scroll) com.muhasabah.app.ui.common.SheetColumn(pad, container = MaterialTheme.colorScheme.surfaceContainerLow) { content() } else Column(pad) { content() }
     }
 }
 
@@ -260,6 +267,30 @@ internal fun QuranSettingsSheet(prefs: QuranReadPrefs, onChange: (QuranReadPrefs
                 }
                 androidx.compose.material3.TextButton(onClick = { legend = !legend }) { Text(if (legend) "রঙের অর্থ লুকান" else "কোন রঙ কী বোঝায়?") }
                 if (legend) TajweedLegend(Modifier.padding(horizontal = 4.dp))
+            }
+
+            SettingsSection("তাফসীর") {
+                val on = prefs.inlineTafsir
+                val context = LocalContext.current
+                Surface(
+                    onClick = { onChange(prefs.copy(inlineTafsir = !on)) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("অনুবাদের নিচে তাফসীর", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (prefs.view == "mushaf") "মুসহাফ ধরনে দেখা যায় না, অন্য পড়ার ধরন বাছুন"
+                                else if (on) "চালু — প্রতিটি আয়াতের নিচেই তাফসীর, একটানা স্ক্রল করে পড়ুন" else "বন্ধ — তাফসীর বোতামে চাপলে আলাদা করে খুলবে",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+                    }
+                }
+                if (on) TafsirBookPicker(tafsirBook()) { chooseTafsir(context, it) }
             }
 
             SettingsSection("বাংলা অনুবাদ") {
@@ -403,7 +434,7 @@ private fun ThemeSwatch(label: String, brush: Brush, ink: androidx.compose.ui.gr
 @Composable
 private fun SizeSlider(label: String, value: Int, min: Int, max: Int, step: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(if (com.muhasabah.app.ui.common.Lang.english) 84.dp else 56.dp))
         Slider(
             value = value.toFloat(),
             onValueChange = { onChange(((it - min) / step).toInt() * step + min) },
@@ -450,14 +481,14 @@ internal fun AyahActionsSheet(
 ) {
     val context = LocalContext.current
     val toast = rememberToast()
-    QuranSheet(onDismiss) {
+    QuranSheet(onDismiss, scroll = true) {
         SheetTitle("আয়াত ${citation(ayah, surahs)}")
         ArabicText(ayah.arabic, quranTextStyle(prefs.script, 24), maxLines = 3)
         if (ayah.bangla.isNotBlank()) {
-            Text(ayah.bangla, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            OwnText(ayah.bangla, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onTafsir, modifier = Modifier.fillMaxWidth().height(50.dp), shape = MaterialTheme.shapes.medium) {
+        Button(onClick = onTafsir, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.medium) {
             Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("তাফসীর পড়ুন")
@@ -487,7 +518,7 @@ internal fun AyahActionsSheet(
 private fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(64.dp),
+        modifier = modifier.heightIn(min = 64.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -502,23 +533,100 @@ private fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, onC
 // ── Tafsir (website: tafsir-sheet.tsx) ───────────────────────────────────
 
 private val tafsirCache = HashMap<String, QuranTafsir>()
+private const val SHORT_NAME = "সংক্ষিপ্ত তাফসীর (আল-মুখতাসার)"
+
+/** Goes up when another tafsir book is chosen, so the open page follows. */
+private var tafsirChoice by mutableIntStateOf(0)
+
+private fun chooseTafsir(context: android.content.Context, id: Int) {
+    QuranTafsirStore.choose(context, id)
+    tafsirChoice++
+}
+
+/** The tafsir book in use. */
+@Composable
+internal fun tafsirBook(): QuranTafsirOption {
+    val context = LocalContext.current
+    return remember(tafsirChoice) { QuranTafsirStore.chosen(context).let { id -> QuranTafsirOptions.firstOrNull { it.id == id } } ?: QuranTafsirOptions.first() }
+}
+
+/** Whose translation it is, under the text. */
+@Composable
+internal fun TranslatorLine(ayah: Ayah) {
+    if (ayah.translator.isNotBlank()) Text("অনুবাদ: ${ayah.translator}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** The tafsir of ayah [index] on the page itself, under its translation ("অনুবাদের নিচে তাফসীর"). */
+@Composable
+internal fun InlineTafsir(ayahs: List<Ayah>, index: Int, book: QuranTafsirOption, size: Int, onOpen: () -> Unit) {
+    val ayah = ayahs[index]
+    val context = LocalContext.current
+    val app = app()
+    fun key(a: Ayah) = "${a.surahNumber}:${a.numberInSurah}:${book.id}"
+    suspend fun fetch(a: Ayah) = tafsirCache[key(a)] ?: QuranTafsirStore.get(context, app.api, app.http, a.surahNumber, a.numberInSurah, book.id).also { tafsirCache[key(a)] = it }
+    var data by remember(ayah.number, book.id) { mutableStateOf(tafsirCache[key(ayah)]) }
+    var failed by remember(ayah.number, book.id) { mutableStateOf(false) }
+    var attempt by remember(ayah.number, book.id) { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(ayah.number, book.id, attempt) {
+        try {
+            failed = false
+            data = fetch(ayah)
+            // The neighbours too, so they already have their height when they scroll in.
+            for (i in listOf(index + 1, index - 1, index + 2, index - 2, index - 3)) ayahs.getOrNull(i)?.let { fetch(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (data == null) failed = true
+        }
+    }
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(MaterialTheme.shapes.medium).background(scheme.surfaceContainerHigh).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(if ("তাফসীর" in book.fullName) book.credit else "তাফসীর: ${book.credit}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
+        val t = data
+        // A passage explained together is written once, under its first ayah on this page.
+        val first = t != null && t.from in 1 until ayah.numberInSurah && ayahs.getOrNull(index - 1)?.surahNumber == ayah.surahNumber
+        when {
+            t == null && failed -> androidx.compose.material3.TextButton(onClick = { attempt++ }) { Text("তাফসীর লোড করা যায়নি — আবার চেষ্টা করুন") }
+            t == null -> Text("তাফসীর লোড হচ্ছে…", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            first -> Text(
+                "আয়াত ${bn(t!!.from)} এর তাফসীরে এই আয়াতের ব্যাখ্যাও আছে। এখানে পড়তে চাপুন।",
+                style = MaterialTheme.typography.bodySmall, color = scheme.primary,
+                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onOpen).padding(vertical = 6.dp),
+            )
+            t.text.isBlank() && t.extra.isBlank() -> Text("এই আয়াতের জন্য আলাদা কোনো তাফসীর পাওয়া যায়নি।", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            else -> {
+                if (t.note.isNotBlank()) Text(t.note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (t.text.isNotBlank()) TafsirText(t.text, size.toFloat(), arabic = book.arabic)
+                if (t.extra.isNotBlank()) {
+                    Text(SHORT_NAME, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
+                    TafsirText(t.extra, size.toFloat(), arabic = false)
+                }
+            }
+        }
+    }
+}
 
 /**
- * Tafsir of one ayah, with the 3 tafsir books, text size, copy, and previous/next ayah
+ * Tafsir of one ayah, with the tafsir books, text size, copy, and previous/next ayah
  * inside [ayahs] (the open surah/juz).
  */
 @Composable
 internal fun TafsirSheet(ayahs: List<Ayah>, startIndex: Int, surahs: List<Surah>, prefs: QuranReadPrefs, onDismiss: () -> Unit) {
     var index by remember { mutableIntStateOf(startIndex) }
     val ayah = ayahs.getOrNull(index) ?: return
-    var tafsirId by rememberSaveable { mutableIntStateOf(164) }
+    val context = LocalContext.current
+    var tafsirId by rememberSaveable { mutableIntStateOf(QuranTafsirStore.chosen(context)) }
+    val book = QuranTafsirOptions.firstOrNull { it.id == tafsirId } ?: QuranTafsirOptions.first()
     var size by rememberSaveable { mutableFloatStateOf(17f) }
     val api = app().api
-    val context = LocalContext.current
+    val http = app().http
     val toast = rememberToast()
     val key = "${ayah.surahNumber}:${ayah.numberInSurah}:$tafsirId"
     val loader = rememberLoader(key) {
-        tafsirCache[key] ?: QuranTafsirStore.get(context, api, ayah.surahNumber, ayah.numberInSurah, tafsirId).also { tafsirCache[key] = it }
+        tafsirCache[key] ?: QuranTafsirStore.get(context, api, http, ayah.surahNumber, ayah.numberInSurah, tafsirId).also { tafsirCache[key] = it }
     }
     val surah = surahs.getOrNull(ayah.surahNumber - 1)
     val title = "${surah?.shortBangla() ?: "সূরা ${bn(ayah.surahNumber)}"} • আয়াত ${bn(ayah.numberInSurah)}"
@@ -532,34 +640,36 @@ internal fun TafsirSheet(ayahs: List<Ayah>, startIndex: Int, surahs: List<Surah>
             IconButton(onClick = { index-- }, enabled = index > 0) { Icon(Icons.AutoMirrored.Rounded.NavigateBefore, contentDescription = "আগের আয়াত") }
             IconButton(onClick = { index++ }, enabled = index < ayahs.lastIndex) { Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = "পরের আয়াত") }
         }
-        Spacer(Modifier.height(10.dp))
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        TafsirBookPicker(book) { tafsirId = it; chooseTafsir(context, it) }
+        Spacer(Modifier.height(8.dp))
+        // A new ayah or book starts from the top.
+        Column(Modifier.verticalScroll(remember(ayah.number, tafsirId) { ScrollState(0) })) {
             Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp)) {
                 ArabicText(ayah.arabic, quranTextStyle(prefs.script, 24))
                 if (ayah.bangla.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Text(ayah.bangla, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OwnText(ayah.bangla, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TranslatorLine(ayah)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                QuranTafsirOptions.forEach { opt ->
-                    FilterChip(selected = tafsirId == opt.id, onClick = { tafsirId = opt.id }, label = { Text(opt.label) })
-                }
-            }
+            Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val data = loader.value
-                Text(data?.tafsirName?.ifBlank { null } ?: QuranTafsirOptions.first { it.id == tafsirId }.fullName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("তাফসীর", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(book.credit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 IconButton(onClick = { size = (size - 1.5f).coerceAtLeast(14f) }, enabled = size > 14f) { Icon(Icons.Rounded.TextDecrease, contentDescription = "ফন্টের আকার কমান") }
                 Text(bn(size.toInt()), style = MaterialTheme.typography.labelMedium)
                 IconButton(onClick = { size = (size + 1.5f).coerceAtMost(26f) }, enabled = size < 26f) { Icon(Icons.Rounded.TextIncrease, contentDescription = "ফন্টের আকার বাড়ান") }
                 IconButton(
                     onClick = {
                         val plain = AnnotatedString.fromHtml(data?.text.orEmpty()).text.trim()
-                        copyText(context, "$title\n${data?.tafsirName.orEmpty()}\n\n$plain")
+                        val short = data?.extra?.ifBlank { null }?.let { "\n\nসংক্ষিপ্ত তাফসীর:\n" + AnnotatedString.fromHtml(it).text.trim() }.orEmpty()
+                        copyText(context, "$title\n${book.credit}\n\n$plain$short\n\n${book.source}")
                         toast("তাফসীর কপি করা হয়েছে")
                     },
-                    enabled = !data?.text.isNullOrBlank(),
+                    enabled = data != null && (data.text.isNotBlank() || data.extra.isNotBlank()),
                 ) { Icon(Icons.Rounded.ContentCopy, contentDescription = "তাফসীর কপি করুন") }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -584,15 +694,29 @@ internal fun TafsirSheet(ayahs: List<Ayah>, startIndex: Int, surahs: List<Surah>
                     }
                     is Load.Ready -> {
                         val html = s.value.text
-                        if (html.isBlank()) {
+                        if (html.isBlank() && s.value.extra.isBlank()) {
                             Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("এই আয়াতের জন্য আলাদা কোনো তাফসীর পাওয়া যায়নি।", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                                 Text("অন্য তাফসীর গ্রন্থ নির্বাচন করে দেখতে পারেন।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
-                            val text = remember(html) { trimEnd(AnnotatedString.fromHtml(html)) }
-                            Text(text, fontSize = size.sp, lineHeight = (size * 1.9f).sp, color = MaterialTheme.colorScheme.onSurface)
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (s.value.note.isNotBlank()) {
+                                    Text(
+                                        s.value.note,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp),
+                                    )
+                                }
+                                if (html.isNotBlank()) TafsirText(html, size, arabic = book.arabic)
+                                if (s.value.extra.isNotBlank()) {
+                                    Text(SHORT_NAME, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                    TafsirText(s.value.extra, size, arabic = false)
+                                }
+                                Text(book.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -600,6 +724,58 @@ internal fun TafsirSheet(ayahs: List<Ayah>, startIndex: Int, surahs: List<Surah>
         }
     }
 }
+
+/** One row with the chosen book; tapping it lists all the books. */
+@Composable
+private fun TafsirBookPicker(book: QuranTafsirOption, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Surface(
+            onClick = { open = true },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(book.fullName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = "তাফসীরের বই বদলান")
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            QuranTafsirOptions.forEach { opt ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(opt.fullName, fontWeight = if (opt.id == book.id) FontWeight.Bold else null)
+                            if (opt.by.isNotBlank()) Text(opt.by, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (opt.about.isNotBlank()) Text(opt.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    onClick = { open = false; onPick(opt.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TafsirText(html: String, size: Float, arabic: Boolean) {
+    val text = remember(html) { calmHeadings(trimEnd(AnnotatedString.fromHtml(html))) }
+    if (arabic) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Text(text, style = quranTextStyle("uthmani", (size + 4).toInt()), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+        }
+    } else {
+        Text(text, fontSize = size.sp, lineHeight = (size * 1.9f).sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** Headings inside a tafsir only a little larger than its text, so they do not outweigh the ayah. */
+private fun calmHeadings(s: AnnotatedString) = AnnotatedString(
+    s.text,
+    s.spanStyles.map { r -> if (r.item.fontSize.isEm && r.item.fontSize.value > 1.12f) r.copy(item = r.item.copy(fontSize = androidx.compose.ui.unit.TextUnit(1.12f, androidx.compose.ui.unit.TextUnitType.Em))) else r },
+    s.paragraphStyles,
+)
 
 private fun trimEnd(s: AnnotatedString): AnnotatedString {
     var end = s.length
@@ -630,7 +806,7 @@ internal fun JumpSheet(groups: List<JumpGroup>, surahs: List<Surah>, onGo: (sura
         onGo(g.surah, n)
     }
 
-    QuranSheet(onDismiss, skipPartial = true) {
+    QuranSheet(onDismiss, skipPartial = true, scroll = true) {
         SheetTitle("আয়াতে যান")
         if (groups.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

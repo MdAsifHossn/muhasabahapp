@@ -35,11 +35,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        readUrl(intent)
+        // Coming back after Android closed the app (or it updated itself): this intent was already opened before.
+        // A new tap on a notification arrives through onNewIntent.
+        if (savedInstanceState == null) readUrl(intent)
         setContent {
             MuhasabahTheme {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                    AppRoot(pendingUrl = pendingUrl.value, onUrlHandled = { pendingUrl.value = null })
+                    AppRoot(pendingUrl = pendingUrl.value, onUrlHandled = { done -> if (pendingUrl.value == done) pendingUrl.value = null })
                     com.muhasabah.app.ui.common.ForbiddenGlow()
                     com.muhasabah.app.ui.common.VolumeSparkle()
                 }

@@ -17,11 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Leaderboard
-import androidx.compose.material3.Icon
+import com.muhasabah.app.ui.common.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.muhasabah.app.ui.common.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -160,10 +160,10 @@ private fun BarChartCard(bars: List<AmalBar>, onDay: (String) -> Unit) {
                         cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
                     )
                     if (pct != null) {
-                        val t = measurer.measure(bn(pct), TextStyle(fontSize = 8.sp, fontWeight = FontWeight.Bold, color = muted))
+                        val t = measurer.measure(com.muhasabah.app.ui.common.Lang.t(bn(pct)), TextStyle(fontSize = 8.sp, fontWeight = FontWeight.Bold, color = muted))
                         drawText(t, topLeft = Offset(i * slot + (slot - t.size.width) / 2, chartBottom - h - t.size.height - 1.dp.toPx()))
                     }
-                    val l = measurer.measure(bar.weekday, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (bar.isFriday) gold else muted))
+                    val l = measurer.measure((if (com.muhasabah.app.ui.common.Lang.english) WEEKDAY_EN[bar.weekday] else null) ?: com.muhasabah.app.ui.common.Lang.t(bar.weekday), TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (bar.isFriday) gold else muted))
                     drawText(l, topLeft = Offset(i * slot + (slot - l.size.width) / 2, chartBottom + 3.dp.toPx()))
                 }
                 // Baseline.
@@ -219,3 +219,6 @@ private fun MissedCard(data: AmalProgress) {
         }
     }
 }
+
+/** The letters under the bars. */
+private val WEEKDAY_EN = mapOf("শ" to "Sa", "র" to "Su", "সো" to "Mo", "ম" to "Tu", "বু" to "We", "বৃ" to "Th", "শু" to "Fr")

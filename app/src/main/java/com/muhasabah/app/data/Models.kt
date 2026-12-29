@@ -27,6 +27,8 @@ data class Ayah(
     val audio: String = "",
     /** Tajweed colouring of [arabic] (Uthmani or Indo-Pak): [start, end, rule] triples. */
     val tajweed: List<Int> = emptyList(),
+    /** Whose translation [bangla] is (shown under it). */
+    val translator: String = "",
 )
 
 @Serializable
@@ -73,7 +75,8 @@ data class HadithGrade(val name: String = "", val grade: String = "")
 
 @Serializable
 data class HadithEntry(
-    val number: Int,
+    /** Not always whole: sub-hadiths like 4931.2. */
+    val number: Double,
     val reference: String? = null,
     val text: String = "",
     val arabic: String = "",
